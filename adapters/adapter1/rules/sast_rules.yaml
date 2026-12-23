@@ -1,0 +1,39 @@
+
+rules:
+  - id: php-hardcoded-secret
+    languages:
+      - php
+    severity: WARNING
+    message: Potential hardcoded credential
+    metadata:
+      category: secrets
+    pattern-regex: '(?i)\b(password|passwd|api[_-]?key|secret|access[_-]?token)\b\s*[:=]\s*[''"][^''"\r\n]{4,}[''"]'
+
+  - id: php-insecure-config
+    languages:
+      - php
+    severity: WARNING
+    message: Potentially insecure PHP configuration
+    metadata:
+      category: security
+    pattern-either:
+      - pattern-regex: '(?im)^\s*(allow_url_include|display_errors)\s*=\s*(on|1|true)\s*;?'
+      - pattern: ini_set('display_errors', '1')
+      - pattern: ini_set("display_errors", "1")
+      - pattern: ini_set('allow_url_include', '1')
+      - pattern: ini_set("allow_url_include", "1")
+
+  - id: php-unsafe-function
+    languages:
+      - php
+    severity: ERROR
+    message: Potentially unsafe PHP function call
+    metadata:
+      category: security
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: system(...)
+      - pattern: shell_exec(...)
+      - pattern: passthru(...)
+      - pattern: proc_open(...)
