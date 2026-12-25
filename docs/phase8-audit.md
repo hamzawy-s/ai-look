@@ -59,4 +59,5 @@ Phase 8 builds the shared, model-agnostic AI infrastructure under `adapters/shar
 
 - Base `main` (Phase 7 merged): `0dd33d4ac9993a0dcec2c73fc48453b5f6a215d8` (PR #6).
 - Branch: `phase8/model-provider-router`.
-- Pull Request: pending creation/recording before merge.
+- Commit: `449d10b`
+- Pull Request: https://github.com/hamzawy-s/ai-look/pull/7
