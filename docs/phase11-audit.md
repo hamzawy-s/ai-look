@@ -33,4 +33,5 @@ Validation: `2 passed in 9.48s` focused (including 4 real Chromium XSS contexts)
 
 - Base `main` (Phase 10 merged): `49d0612a245d326c08060e03f732a856c22799fe` (PR #9).
 - Branch: `phase11/verification-waf-exposure-expansion`.
-- Pull Request: pending creation/recording before merge.
+- Implementation Commit: `1bba36c`
+- Pull Request: https://github.com/hamzawy-s/ai-look/pull/10
