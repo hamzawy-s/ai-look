@@ -21,8 +21,22 @@ Full regression suite: **`340 passed in 79.32s`** (`0` failures, `0` skips, `0` 
 - Injected undeclared JSON keys fail `ConfigDict(extra="forbid")` validation.
 - Deterministic offline autonomous assessment discovers `/app/portal`, verifies SQLi and real Chromium XSS through the canonical `RequestEngine`, promotes findings to Core, and stops with `FRONTIER_EXHAUSTED`.
 
-## 3. Git Delivery
+## 3. Validation Results
+
+- `python -m compileall -q core_engine.py adapters reporting tests main.py` -> exit `0`.
+- `python -m pytest tests/test_phase9_planner_workers.py -v` -> **`4 passed in 4.97s`** (`0` failed, `0` skipped, `0` warnings).
+- `python -m pytest tests/ -q` -> **`340 passed in 79.32s`** (`0` failed, `0` skipped, `0` warnings).
+- Protected files diff (`core_engine.py`, `adapters/adapter2/scope.py`, `adapters/adapter2/request.py`) vs `f938c9d`: empty.
+
+## 4. Known Limitations & Deferred Work
+
+- Offline deterministic planner currently proposes discovery, SQLi, and XSS intents for authorized GET endpoints/query parameters; authenticated, API, and new vulnerability-class intents are integrated in Phases 10–11.
+- No UI dashboard for interactive operator approval; approvals use programmatic grants or callback hooks.
+- Shared `AssessmentOrchestrator` context mutation in concurrent test handlers required a lock; Phase 11 adds explicit optional `target_url` arguments to `assess_sqli` and `assess_xss`.
+
+## 5. Git Delivery
 
 - Base `main` (Phase 8 merged): `c1f73646d24b1d953647c938b62a9384576e5327` (PR #7).
 - Branch: `phase9/planner-tool-coordination`.
-- Pull Request: pending creation/recording before merge.
+- Implementation Commit: `c1cbae8`.
+- Pull Request: https://github.com/hamzawy-s/ai-look/pull/8
