@@ -102,7 +102,8 @@ For a multi-adapter scan, create one `BudgetManager` and inject the same instanc
 | Phase 7 | Assessment session, asset intelligence & persistent exploration ledger | **Accepted** (PR #6, `0dd33d4`) |
 | Phase 8 | Shared model-agnostic provider manager, encrypted secrets, router & fine-tune prep | **Accepted** (PR #7, `c1f7364`) |
 | Phase 9 | Declarative tool registry, approval gates, bounded planner & specialist workers | **Accepted** (PR #8, `acd23f4`) |
-| Phase 10 | Scope authorization policy, encrypted session vault & multi-role authz matrix | **Implemented & verified** (`phase10/scope-policy-authenticated-testing`) |
+| Phase 10 | Scope authorization policy, encrypted session vault & multi-role authz matrix | **Accepted** (PR #9, `49d0612`) |
+| Phase 11 | Generalized verifier, expanded checks, WAF comparative & exposure assessors | **Implemented & verified** (`phase11/verification-waf-exposure-expansion`) |
 
 Phase 4–7 audits and unified architecture blueprints live under `docs/`:
 - [`docs/phase4-audit.md`](docs/phase4-audit.md), [`docs/phase5-audit.md`](docs/phase5-audit.md), [`docs/phase6-audit.md`](docs/phase6-audit.md), [`docs/phase7-audit.md`](docs/phase7-audit.md)
