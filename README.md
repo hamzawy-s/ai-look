@@ -99,7 +99,8 @@ For a multi-adapter scan, create one `BudgetManager` and inject the same instanc
 | Phase 4 | Unified execution and orchestration | **Accepted** |
 | Phase 5 | Safe SQLi verification and confidence validation | **Accepted** |
 | Phase 6 | Safe reflected XSS verification and browser execution proof | **Accepted** |
-| Phase 7 | Assessment session, asset intelligence & persistent exploration ledger | **Implemented & verified** (`phase7/asset-exploration-ledger`) |
+| Phase 7 | Assessment session, asset intelligence & persistent exploration ledger | **Accepted** (PR #6, `0dd33d4`) |
+| Phase 8 | Shared model-agnostic provider manager, encrypted secrets, router & fine-tune prep | **Implemented & verified** (`phase8/model-provider-router`) |
 
 Phase 4–7 audits and unified architecture blueprints live under `docs/`:
 - [`docs/phase4-audit.md`](docs/phase4-audit.md), [`docs/phase5-audit.md`](docs/phase5-audit.md), [`docs/phase6-audit.md`](docs/phase6-audit.md), [`docs/phase7-audit.md`](docs/phase7-audit.md)
