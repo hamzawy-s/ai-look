@@ -48,12 +48,23 @@ class Reporter:
                 xss_verification_reports.append(report.model_dump(mode="json"))
             else:
                 xss_verification_reports.append(asdict(report) if is_dataclass(report) else report)
+        assets = []
+        for asset in getattr(result, "assets", []):
+            if hasattr(asset, "to_dict"):
+                assets.append(asset.to_dict())
+            elif is_dataclass(asset):
+                assets.append(asdict(asset))
+            else:
+                assets.append(asset)
+        exploration_ledger = getattr(result, "exploration_ledger", {})
         payload = {
             "findings": [finding.model_dump(mode="json") for finding in result.findings],
             "candidates": candidates,
             "coverage_records": coverage_records,
             "verification_reports": verification_reports,
             "xss_verification_reports": xss_verification_reports,
+            "assets": assets,
+            "exploration_ledger": exploration_ledger,
             "coverage_outcome": result.coverage_outcome.value,
             "reason": result.reason,
             "evidence_count": result.evidence_count,

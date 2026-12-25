@@ -4,7 +4,7 @@
 
 ### An AI-Augmented, Lifecycle-Wide Web Application Security Assessment Platform
 
-![Phases 0–6 accepted](https://img.shields.io/badge/Phases%200%E2%80%936-Accepted-691A26)
+![Phases 0–7 accepted](https://img.shields.io/badge/Phases%200%E2%80%937-Accepted-691A26)
 ![Python 3.10](https://img.shields.io/badge/Python-3.10-36454F?logo=python&logoColor=white)
 [![GitHub stars](https://img.shields.io/github/stars/hamzawy-s/ai-look?style=flat&color=691A26)](https://github.com/hamzawy-s/ai-look/stargazers)
 
@@ -46,12 +46,14 @@ flowchart TD
     G --> H[AdapterScanResult]
     H --> I[AssessmentOrchestrator]
     I --> J[CoverageCollector]
+    I --> S[AssetInventory and ExplorationLedger]
     I --> K{Result type}
     K -->|DetectionCandidate| L[Candidate assessment report]
     K -->|Confirmed Core Finding| M[Existing FindingsPipeline]
     M --> N[Finding lifecycle and persistence]
     M --> O[Eligible AI explanation and remediation]
     J --> P[Assessment report]
+    S --> P
     L --> P
     N --> P
     O --> P
@@ -81,8 +83,10 @@ For a multi-adapter scan, create one `BudgetManager` and inject the same instanc
 | Cross-Site Scripting | The explicit Phase 6 `AssessmentOrchestrator.assess_xss()` workflow screens GET query inputs with an inert marker and verifies supported HTML body reflections in isolated Chromium. Only exact browser proof can promote a matching candidate. Legacy scans and unsupported contexts remain candidate-only. |
 | WAF | Harmless baseline, query-marker, and header-marker probes can produce an informational vendor observation. An HTTP status alone is insufficient. |
 | Backend fingerprinting | Passive signals from explicit response headers; no active fingerprinting requests. |
+| Asset Intelligence & Surface Discovery | Phase 7 `AssetInventory` (10 canonical SHA-256 asset types, fail-closed `ScopeEngine` classification, typed relationships), zero-network `PassiveAssetExtractor`, and bounded `TargetSurfaceDiscoveryAdapter` (`MAX_DISCOVERY_REQUESTS = 16`) routed through `execute_request()`. |
+| Exploration & Hypothesis Ledger | Phase 7 `ExplorationLedger` (`GOAL`, `INTENT`, `HYPOTHESIS`, `OBSERVATION`, `EVIDENCE`, `CANDIDATE`, `FINDING_REF`), 128-bit `claim_token` CAS fencing, anti-loop close/reopen rules, deterministic proof gates, `UntrustedDataEnvelope`, and `aiosqlite` `AssessmentLedgerStore` with SHA-256 integrity checks. |
 | SSRF, LFI, Command Injection | Adapter interfaces are present, but scans report **SKIPPED** pending controlled verification workflows. |
-| Orchestration and reporting | Deduplicated coverage, confirmed-finding lifecycle integration, and separate candidate reporting. |
+| Orchestration and reporting | Deduplicated coverage, confirmed-finding lifecycle integration, asset/ledger snapshots, and separate candidate reporting. |
 
 ## Project progress
 
@@ -95,10 +99,14 @@ For a multi-adapter scan, create one `BudgetManager` and inject the same instanc
 | Phase 4 | Unified execution and orchestration | **Accepted** |
 | Phase 5 | Safe SQLi verification and confidence validation | **Accepted** |
 | Phase 6 | Safe reflected XSS verification and browser execution proof | **Accepted** |
+| Phase 7 | Assessment session, asset intelligence & persistent exploration ledger | **Implemented & verified** (`phase7/asset-exploration-ledger`) |
 
-Phase 4 validation is recorded in [`docs/phase4-audit.md`](docs/phase4-audit.md). The original Windows Python 3.10.11 Phase 4 run recorded 242 collected and passing tests, 34 focused Phase 4 tests, a passing compile check, and a passing Phase 0–3 plus adapter regression set. The GitHub synchronization also retains and updates a remote-only Core fingerprint regression test; the combined repository suite therefore has one additional test.
-
-Phase 5 design, security boundaries, independent review results, and validation are recorded in [`docs/phase5-audit.md`](docs/phase5-audit.md). Phase 6 design, browser network controls, independent review, validation, and limitations are recorded in [`docs/phase6-audit.md`](docs/phase6-audit.md).
+Phase 4–7 audits and unified architecture blueprints live under `docs/`:
+- [`docs/phase4-audit.md`](docs/phase4-audit.md), [`docs/phase5-audit.md`](docs/phase5-audit.md), [`docs/phase6-audit.md`](docs/phase6-audit.md), [`docs/phase7-audit.md`](docs/phase7-audit.md)
+- [`docs/adapter2-current-state-audit.md`](docs/adapter2-current-state-audit.md)
+- [`docs/adapter2-reference-repositories.md`](docs/adapter2-reference-repositories.md)
+- [`docs/adapter2-unified-architecture.md`](docs/adapter2-unified-architecture.md)
+- [`docs/adapter2-roadmap.md`](docs/adapter2-roadmap.md)
 
 ## Repository structure
 
@@ -111,9 +119,14 @@ Phase 5 design, security boundaries, independent review results, and validation 
 │   ├── adapter3/                 # Scheduling and regression components
 │   └── shared/                   # Shared browser, JavaScript, and request helpers
 ├── docs/
+│   ├── adapter2-current-state-audit.md
+│   ├── adapter2-reference-repositories.md
+│   ├── adapter2-roadmap.md
+│   ├── adapter2-unified-architecture.md
 │   ├── phase4-audit.md
 │   ├── phase5-audit.md
-│   └── phase6-audit.md
+│   ├── phase6-audit.md
+│   └── phase7-audit.md
 ├── _legacy/                      # Archived historical regression test
 ├── mobile/                       # Project placeholder
 ├── notification/                 # In-process event bus
@@ -190,7 +203,7 @@ python -m pytest tests/test_phase6_xss_verification.py -v
 
 The browser tests use only controlled loopback fixtures. They require the pinned Playwright package and installed Chromium runtime.
 
-The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, request safety and TLS, budget accounting, detector behavior, reporting, and controlled localhost integration through the real Phase 3 Request Engine. The Phase 5 validation run passed 51 focused Phase 5 tests and 294 total tests on Windows Python 3.10.11; compileall also passed. See the audit reports for baseline and Phase 5 details.
+The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, request safety and TLS, budget accounting, detector behavior, Phase 5 safe SQLi verification (51 tests), Phase 6 isolated Chromium reflected-XSS verification (25 tests), Phase 7 asset intelligence/exploration ledger/persistence/hardening (12 tests), reporting, and controlled localhost integration through the real Phase 3 Request Engine. On Windows Python 3.10.11, the Phase 6 baseline passed **319 tests** (`65.43s`) and the Phase 7 branch passes **331 tests** (`67.15s`, 0 failures, 0 skips, 0 warnings); `compileall` passed.
 
 ## Security and safety design
 
@@ -210,11 +223,11 @@ The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, 
 - SSRF requires an owned allowlisted callback receiver and bounded interaction wait before controlled verification.
 - LFI requires a test-owned temporary sentinel file and verification limited to that fixture.
 - Command Injection requires a controlled fixture with a bounded deterministic signal; arbitrary commands are not sent.
-- No user-facing scan CLI or service API is exposed. Browser verification and active SSRF, LFI, and command-injection verification remain deferred.
+- No user-facing scan CLI or service API is exposed. Active SSRF, LFI, and command-injection verification, authenticated multi-role testing, autonomous planning, and model-agnostic provider management remain planned for Phases 8–13 (see [`docs/adapter2-roadmap.md`](docs/adapter2-roadmap.md)). Phase 6 covers reflected HTML body-text XSS verification only.
 
 ## Roadmap
 
-**Phases 5 and 6 — Safe SQLi Verification and Safe Reflected XSS Verification** are accepted. Later phases remain provisional until separately defined.
+**Phases 5 and 6 — Safe SQLi Verification and Safe Reflected XSS Verification** are accepted on `main`. **Phase 7 — Assessment Session, Asset Intelligence & Persistent Exploration Ledger** is implemented and verified on `phase7/asset-exploration-ledger`. See [`docs/adapter2-roadmap.md`](docs/adapter2-roadmap.md) for Phases 8–13.
 
 ## Contribution and license
 

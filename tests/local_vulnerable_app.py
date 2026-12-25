@@ -283,6 +283,29 @@ class LocalVulnerableApp(BaseHTTPRequestHandler):
                 200, f"<html><body>{value}</body></html>",
                 {"Content-Security-Policy": "default-src 'self'; script-src 'self'"},
             )
+        if path == "/app/portal":
+            return self._send(
+                200,
+                "<html><body>"
+                '<a href="/app/search?q=books&amp;api_key=should-not-leak">Search</a>'
+                '<a href="https://external.invalid/widget.js">External</a>'
+                '<form action="/app/login" method="POST">'
+                '<input name="username" type="text">'
+                '<input name="password" type="password">'
+                "</form>"
+                '<script src="/app/app.js"></script>'
+                "</body></html>",
+                {"Server": "nginx/1.27", "Set-Cookie": "sid=super-secret-cookie; HttpOnly"},
+            )
+        if path == "/app/search":
+            q = query.get("q", [""])[0]
+            return self._send(200, f"<html><body>results for {html.escape(q, quote=True)}</body></html>")
+        if path == "/api/items":
+            return self._send(
+                200,
+                json.dumps({"items": ["a", "b"]}),
+                {"Content-Type": "application/json; charset=utf-8", "X-Powered-By": "Express"},
+            )
         return self._send(404, "not found")
 
 
