@@ -48,6 +48,12 @@ class Reporter:
                 xss_verification_reports.append(report.model_dump(mode="json"))
             else:
                 xss_verification_reports.append(asdict(report) if is_dataclass(report) else report)
+        generic_verification_reports = []
+        for report in getattr(result, "generic_verification_reports", []):
+            if hasattr(report, "model_dump"):
+                generic_verification_reports.append(report.model_dump(mode="json"))
+            else:
+                generic_verification_reports.append(asdict(report) if is_dataclass(report) else report)
         assets = []
         for asset in getattr(result, "assets", []):
             if hasattr(asset, "to_dict"):
@@ -63,6 +69,7 @@ class Reporter:
             "coverage_records": coverage_records,
             "verification_reports": verification_reports,
             "xss_verification_reports": xss_verification_reports,
+            "generic_verification_reports": generic_verification_reports,
             "assets": assets,
             "exploration_ledger": exploration_ledger,
             "coverage_outcome": result.coverage_outcome.value,

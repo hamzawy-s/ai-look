@@ -37,6 +37,7 @@ from .sqli_verification import (
     is_sqli_finding_type,
     is_supported_parameter_name,
 )
+from .verification import VerificationOutcome, VerificationReport
 from .xss import XSSDetector
 from .xss_verification import (
     XSSVerificationOutcome,
@@ -59,6 +60,7 @@ class AssessmentResult:
     coverage_outcome: TestOutcome = TestOutcome.SKIPPED
     reason: str = ""
     xss_verification_reports: List[XSSVerificationReport] = field(default_factory=list)
+    generic_verification_reports: List[VerificationReport] = field(default_factory=list)
     assets: List[AssetRecord] = field(default_factory=list)
     exploration_ledger: Dict[str, Any] = field(default_factory=dict)
 
@@ -97,6 +99,7 @@ class AssessmentOrchestrator:
         self._candidates: Dict[Tuple[str, str, str, str, str], DetectionCandidate] = {}
         self._verification_reports: Dict[str, SQLiVerificationReport] = {}
         self._xss_verification_reports: Dict[str, XSSVerificationReport] = {}
+        self._generic_verification_reports: Dict[str, VerificationReport] = {}
         self._outcomes: List[TestOutcome] = []
         self._reasons: List[str] = []
         self._finalized = False
@@ -1265,6 +1268,145 @@ class AssessmentOrchestrator:
             requires_human_review=True,
         )
 
+    def record_verification_report(
+        self,
+        report: VerificationReport,
+        *,
+        test_family: Optional[str] = None,
+    ) -> Optional[Finding]:
+        """Promote a generalized VerificationReport only on deterministic VERIFIED proof."""
+        if self._finalized:
+            raise RuntimeError("assessment has already been finalized")
+        if not isinstance(report, VerificationReport):
+            raise TypeError("report must be a VerificationReport")
+        family = test_family or report.finding_type.upper()
+        self._generic_verification_reports[report.finding_fingerprint] = report
+        self._reasons.append(f"{report.finding_type}: {report.reason}")
+
+        asset_id, anchors = self._register_asset_anchor(
+            report.target,
+            method=report.method,
+            parameter=report.parameter if report.parameter not in ("", "headers", "endpoint", "Origin", "response_json") else "",
+            provenance=f"{report.strategy} verification",
+        )
+        self._attach_coverage_to_asset(
+            asset_id,
+            method=report.method,
+            target=report.target,
+            finding_type=report.finding_type,
+            parameter=report.parameter,
+        )
+        hyp_node = None
+        if anchors:
+            hyp_node = self.ledger.create_hypothesis(
+                title=f"{report.finding_type} on {report.target}",
+                rationale=report.reason,
+                vuln_class=report.finding_type,
+                asset_ids=anchors,
+                parameter=report.parameter,
+                method=report.method,
+                parent_node_id=self.session.root_goal_id,
+                confidence=0.9 if report.outcome == VerificationOutcome.VERIFIED else 0.5,
+            )
+
+        if (
+            report.outcome == VerificationOutcome.VERIFIED
+            and report.is_deterministic_proof
+            and report.proof_sha256
+        ):
+            sev = Severity(report.severity.upper()) if report.severity.upper() in Severity.__members__ else Severity.MEDIUM
+            finding = Finding(
+                type=report.finding_type,
+                target=report.target,
+                parameter=report.parameter,
+                method=report.method.upper(),
+                severity=sev,
+                confidence=0.95,
+                source=report.strategy,
+                status=FindingStatus.OPEN,
+                observation_status=ObservationStatus.PRESENT,
+                cwe_id=report.cwe_id,
+                evidence=[report.reason, *report.evidence_summaries[:6]],
+                remediation=report.remediation or "Remediate the verified vulnerability.",
+                requires_human_review=True,
+            )
+            finding.fingerprint = self.context.dedup_engine.generate_fingerprint(finding)
+            self._raw_findings.setdefault(finding.fingerprint, finding)
+            if anchors and hyp_node is not None:
+                _art, proof_ev_node = self.ledger.record_evidence(
+                    kind=f"{report.finding_type}_VERIFICATION",
+                    summary=report.reason,
+                    source=report.strategy,
+                    is_deterministic_proof=True,
+                    asset_ids=anchors,
+                    hypothesis_id=hyp_node.node_id,
+                    candidate_fingerprint_value=report.candidate_fingerprint,
+                    finding_fingerprint=finding.fingerprint,
+                    request_method=report.method,
+                    request_url=report.target,
+                    metadata={"proof_sha256": report.proof_sha256, "request_count": report.request_count},
+                )
+                self.ledger.record_confirmed_finding(
+                    finding,
+                    asset_ids=anchors,
+                    proof_evidence_node_id=proof_ev_node.node_id,
+                    hypothesis_id=hyp_node.node_id,
+                )
+            coverage_outcome = TestOutcome.PRESENT
+            promoted: Optional[Finding] = finding
+        else:
+            promoted = None
+            if anchors and hyp_node is not None:
+                _art, ev_node = self.ledger.record_evidence(
+                    kind=f"{report.finding_type}_VERIFICATION_RESULT",
+                    summary=report.reason,
+                    source=report.strategy,
+                    is_deterministic_proof=False,
+                    asset_ids=anchors,
+                    hypothesis_id=hyp_node.node_id,
+                    candidate_fingerprint_value=report.candidate_fingerprint,
+                    request_method=report.method,
+                    request_url=report.target,
+                    metadata={"outcome": report.outcome.value, "request_count": report.request_count},
+                )
+                if report.outcome == VerificationOutcome.REJECTED:
+                    self.ledger.transition_hypothesis(
+                        hyp_node.node_id, HypothesisStatus.REJECTED,
+                        reason=report.reason, evidence_node_id=ev_node.node_id,
+                    )
+                elif report.outcome == VerificationOutcome.BLOCKED:
+                    self.ledger.transition_hypothesis(
+                        hyp_node.node_id, HypothesisStatus.BLOCKED,
+                        reason=report.reason, evidence_node_id=ev_node.node_id,
+                    )
+                else:
+                    self.ledger.transition_hypothesis(
+                        hyp_node.node_id, HypothesisStatus.INCONCLUSIVE,
+                        reason=report.reason, evidence_node_id=ev_node.node_id,
+                    )
+            coverage_outcome = {
+                VerificationOutcome.REJECTED: TestOutcome.ABSENT,
+                VerificationOutcome.BLOCKED: TestOutcome.BLOCKED,
+                VerificationOutcome.ERROR: TestOutcome.ERROR,
+                VerificationOutcome.INCONCLUSIVE: TestOutcome.INCONCLUSIVE,
+                VerificationOutcome.VERIFIED: TestOutcome.INCONCLUSIVE,
+            }[report.outcome]
+
+        self.context.coverage.record(
+            input_id=report.parameter or report.finding_type,
+            test_family=family,
+            outcome=coverage_outcome,
+            target=report.target,
+            finding_type=report.finding_type,
+            parameter=report.parameter,
+            method=report.method,
+            parameter_location="QUERY",
+            evidence=[report.reason] if report.reason else [],
+            reason=report.reason,
+        )
+        self._outcomes.append(coverage_outcome)
+        return promoted
+
     async def finalize(self, report_path: Optional[str] = None) -> AssessmentResult:
         if self._finalized:
             raise RuntimeError("assessment has already been finalized")
@@ -1303,6 +1445,7 @@ class AssessmentOrchestrator:
             coverage_records=self.context.coverage.records(),
             verification_reports=list(self._verification_reports.values()),
             xss_verification_reports=list(self._xss_verification_reports.values()),
+            generic_verification_reports=list(self._generic_verification_reports.values()),
             coverage_outcome=outcome,
             reason="; ".join(dict.fromkeys(self._reasons)),
             assets=self.asset_inventory.all_assets(),

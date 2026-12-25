@@ -27,8 +27,11 @@ def configure_secrets(values):
 
 
 def _is_sensitive_name(name):
-    compact = re.sub(r"[^a-z0-9]", "", str(name).lower())
-    return (str(name).lower() in SENSITIVE_NAMES or any(
+    lowered = str(name).lower()
+    if lowered == "access-control-allow-credentials":
+        return False
+    compact = re.sub(r"[^a-z0-9]", "", lowered)
+    return (lowered in SENSITIVE_NAMES or any(
         marker in compact for marker in
         ("authorization", "cookie", "password", "passwd", "token", "apikey", "secret", "credential", "sessionid")
     ))
