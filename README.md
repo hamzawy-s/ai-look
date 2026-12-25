@@ -203,7 +203,7 @@ python -m pytest tests/test_phase6_xss_verification.py -v
 
 The browser tests use only controlled loopback fixtures. They require the pinned Playwright package and installed Chromium runtime.
 
-The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, request safety and TLS, budget accounting, detector behavior, Phase 5 safe SQLi verification (51 tests), Phase 6 isolated Chromium reflected-XSS verification (25 tests), Phase 7 asset intelligence/exploration ledger/persistence (9 tests), reporting, and controlled localhost integration through the real Phase 3 Request Engine. On Windows Python 3.10.11, the Phase 6 baseline passed **319 tests** (`65.43s`) and the Phase 7 branch passes **328 tests** (`67.25s`, 0 failures, 0 skips, 0 warnings); `compileall` passed.
+The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, request safety and TLS, budget accounting, detector behavior, Phase 5 safe SQLi verification (51 tests), Phase 6 isolated Chromium reflected-XSS verification (25 tests), Phase 7 asset intelligence/exploration ledger/persistence/hardening (12 tests), reporting, and controlled localhost integration through the real Phase 3 Request Engine. On Windows Python 3.10.11, the Phase 6 baseline passed **319 tests** (`65.43s`) and the Phase 7 branch passes **331 tests** (`67.15s`, 0 failures, 0 skips, 0 warnings); `compileall` passed.
 
 ## Security and safety design
 

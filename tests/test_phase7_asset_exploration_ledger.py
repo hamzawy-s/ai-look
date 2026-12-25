@@ -732,3 +732,150 @@ async def test_end_to_end_orchestration_with_asset_ledger_persistence(
 
     await store.close()
     await pipeline.close()
+
+
+# ==========================================
+# 8. Phase 7 hardening: node/anchor tampering, recovery & concurrency
+# ==========================================
+
+@pytest.mark.asyncio
+async def test_sqlite_hypothesis_column_and_anchor_tampering_detected(tmp_path):
+    db_path = str(tmp_path / "phase7_tamper.sqlite")
+    scope = ScopeEngine(allowed_hosts={"app.test"}, allowed_schemes={"https"})
+    context = create_context(
+        project_id="proj-p7-tamper",
+        scan_id="scan-p7-tamper",
+        scan_date=SCAN_DATE,
+        target_url="https://app.test/api/users",
+        scope=scope,
+    )
+    session = AssessmentSession.from_context(context)
+    ep = session.assets.get(session.target_endpoint_asset_id)
+    hyp = session.ledger.create_hypothesis(
+        title="Unproven SQLi",
+        rationale="test hypothesis",
+        vuln_class="SQL_INJECTION",
+        asset_ids=[ep.asset_id],
+        parameter="id",
+        parent_node_id=session.root_goal_id,
+    )
+
+    async with AssessmentLedgerStore(db_path) as store:
+        await store.save_session(session)
+
+        # Case A: tamper node status column only (column-vs-JSON mismatch).
+        async with aiosqlite.connect(db_path) as conn:
+            await conn.execute(
+                "UPDATE assessment_ledger_nodes SET status = 'PROVEN' WHERE node_id = ?",
+                (hyp.node_id,),
+            )
+            await conn.commit()
+        with pytest.raises(EvidenceIntegrityError):
+            await store.load_session("scan-p7-tamper", scope_engine=scope)
+
+        # Case B: tamper both column and node_json to PROVEN without proof edge.
+        tampered_node = hyp.to_dict()
+        tampered_node["status"] = "PROVEN"
+        async with aiosqlite.connect(db_path) as conn:
+            await conn.execute(
+                "UPDATE assessment_ledger_nodes SET status = 'PROVEN', node_json = ? WHERE node_id = ?",
+                (json.dumps(tampered_node), hyp.node_id),
+            )
+            await conn.commit()
+        with pytest.raises(EvidenceIntegrityError):
+            await store.load_session("scan-p7-tamper", scope_engine=scope)
+
+        # Restore valid hypothesis row, then tamper with assessment_node_anchors.
+        async with aiosqlite.connect(db_path) as conn:
+            await conn.execute(
+                "UPDATE assessment_ledger_nodes SET status = ?, node_json = ? WHERE node_id = ?",
+                (hyp.status, json.dumps(hyp.to_dict()), hyp.node_id),
+            )
+            await conn.execute(
+                "DELETE FROM assessment_node_anchors WHERE scan_id = ? AND node_id = ?",
+                ("scan-p7-tamper", hyp.node_id),
+            )
+            await conn.commit()
+        with pytest.raises(EvidenceIntegrityError):
+            await store.load_session("scan-p7-tamper", scope_engine=scope)
+
+
+@pytest.mark.asyncio
+async def test_recover_interrupted_intents_invalidates_stale_claims(tmp_path):
+    db_path = str(tmp_path / "phase7_recover.sqlite")
+    scope = ScopeEngine(allowed_hosts={"app.test"}, allowed_schemes={"https"})
+    context = create_context(
+        project_id="proj-p7-recover",
+        scan_id="scan-p7-recover",
+        scan_date=SCAN_DATE,
+        target_url="https://app.test/search",
+        scope=scope,
+    )
+    session = AssessmentSession.from_context(context)
+    ep = session.assets.get(session.target_endpoint_asset_id)
+    i_claimed = session.ledger.create_intent(
+        title="Claimed work", rationale="r1", capability="cap.a", asset_ids=[ep.asset_id]
+    )
+    i_running = session.ledger.create_intent(
+        title="Running work", rationale="r2", capability="cap.b", asset_ids=[ep.asset_id]
+    )
+    _, stale_tok_1 = session.ledger.claim_intent(i_claimed.node_id, "worker-1")
+    _, stale_tok_2 = session.ledger.claim_intent(i_running.node_id, "worker-2")
+    session.ledger.start_intent(i_running.node_id, "worker-2", stale_tok_2)
+
+    async with AssessmentLedgerStore(db_path) as store:
+        await store.save_session(session)
+        reloaded = await store.load_session("scan-p7-recover", scope_engine=scope)
+        recovered = reloaded.ledger.recover_interrupted_intents(reason="simulated restart")
+        assert {n.node_id for n in recovered} == {i_claimed.node_id, i_running.node_id}
+        for node in recovered:
+            assert node.status == IntentStatus.PENDING.value
+            assert node.owner_worker is None
+            assert node.claim_token is None
+            assert node.payload_dict()["recovery_count"] == 1
+
+        # Pre-crash tokens MUST fail CAS fencing.
+        with pytest.raises(ClaimConflictError):
+            reloaded.ledger.complete_intent(i_claimed.node_id, "worker-1", stale_tok_1)
+        with pytest.raises(ClaimConflictError):
+            reloaded.ledger.complete_intent(i_running.node_id, "worker-2", stale_tok_2)
+
+        # New worker can re-claim and complete, then re-save cleanly.
+        _, fresh_tok = reloaded.ledger.claim_intent(i_running.node_id, "worker-3")
+        reloaded.ledger.start_intent(i_running.node_id, "worker-3", fresh_tok)
+        reloaded.ledger.complete_intent(i_running.node_id, "worker-3", fresh_tok, budget_spent=1)
+        await store.save_session(reloaded)
+
+
+def test_concurrent_claim_intent_allows_exactly_one_winner():
+    scope = ScopeEngine(allowed_hosts={"app.test"}, allowed_schemes={"https"})
+    inv = AssetInventory(scope, scan_date=SCAN_DATE)
+    ep = inv.register_url_hierarchy("https://app.test/")
+    ledger = ExplorationLedger(session_id="race-claim", asset_inventory=inv, created_at=SCAN_DATE)
+    intent = ledger.create_intent(
+        title="Contested intent", rationale="race test", capability="cap.race", asset_ids=[ep.asset_id]
+    )
+
+    barrier = threading.Barrier(8)
+    winners = []
+    conflicts = []
+    lock = threading.Lock()
+
+    def attempt(idx: int):
+        barrier.wait()
+        try:
+            _node, tok = ledger.claim_intent(intent.node_id, f"worker-{idx}")
+            with lock:
+                winners.append((idx, tok))
+        except ClaimConflictError:
+            with lock:
+                conflicts.append(idx)
+
+    threads = [threading.Thread(target=attempt, args=(i,)) for i in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5)
+
+    assert len(winners) == 1
+    assert len(conflicts) == 7

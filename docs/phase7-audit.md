@@ -1,7 +1,7 @@
 # Phase 7 Audit — Assessment Session, Asset Intelligence & Persistent Exploration Ledger
 
-**Status: IMPLEMENTED AND VERIFIED (Local branch `phase7/asset-exploration-ledger`).**  
-All 319 baseline Phase 0–6 tests and all 9 new Phase 7 unit, security-boundary, persistence, and real-`RequestEngine`/Chromium integration tests pass (`328 passed in 67.25s`, 0 failures, 0 skips, 0 warnings, `compileall` exit `0`).
+**Status: IMPLEMENTED, HARDENED, AND VERIFIED (Branch `phase7/asset-exploration-ledger`).**  
+All 319 baseline Phase 0–6 tests and all 12 Phase 7 unit, concurrency, recovery, security-boundary, persistence, and real-`RequestEngine`/Chromium integration tests pass (`331 passed in 67.15s`, 0 failures, 0 skips, 0 warnings, `compileall` exit `0`).
 
 ---
 
@@ -42,7 +42,8 @@ Phase 7 establishes the persistent architectural spine required before introduci
 | Concurrent worker claim overwrite / premature dep execution | 128-bit `claim_token` + `owner_worker` CAS fence (`ClaimConflictError`) and `depends_on` check | `test_intent_cas_claim_fencing_and_dependencies` |
 | Prompt injection / hidden Unicode / spoofed markers | `UntrustedDataEnvelope` + `sanitize_utf8_text()` | `test_untrusted_data_envelope_and_secret_redaction` |
 | Secret leakage in URLs, headers, HTML links, cookies | Query values omitted; headers/bodies/configured secrets redacted before storage/export | `test_asset_canonical_identity_dedup_and_hierarchy`, `test_untrusted_data_envelope_and_secret_redaction`, `test_discover_surface_uses_request_engine_and_never_fetches_out_of_scope` |
-| SQLite tampering with stored evidence | Canonical `content_sha256` checked on `save_session()` and `load_session()` (`EvidenceIntegrityError`) | `test_ledger_store_roundtrip_scope_reeval_and_tamper_detection` |
+| SQLite tampering with stored evidence, node columns, or anchors | Canonical `content_sha256`, `is_deterministic_proof`, `kind`/`status` column-vs-JSON, `assessment_node_anchors`, `FINDING_REF`, and `PROVEN` proof-edge invariants checked on `save_session()` and `load_session()` (`EvidenceIntegrityError`) | `test_ledger_store_roundtrip_scope_reeval_and_tamper_detection`, `test_sqlite_hypothesis_column_and_anchor_tampering_detected` |
+| Concurrent multi-threaded intent claims & interrupted worker crash recovery | Re-entrant `threading.RLock()` guards on `AssetInventory` and `ExplorationLedger`; `recover_interrupted_intents()` resets `CLAIMED`/`RUNNING` intents to `PENDING` and clears `owner_worker`/`claim_token` | `test_concurrent_claim_intent_allows_exactly_one_winner`, `test_recover_interrupted_intents_invalidates_stale_claims` |
 
 ---
 
@@ -81,9 +82,9 @@ Environment: Windows, Python `3.10.11`, project `.venv`, `playwright==1.65.2`, C
 |---|---|
 | Pre-sync local Phase 4 snapshot (`D:\AI Look`) | `243 passed in 4.22s` (preserved on `backup/local-phase4-snapshot` `be15c00`) |
 | Post-sync Phase 6 baseline (`main` `f938c9d`) | `319 passed in 65.43s`, `compileall` exit `0` |
-| Phase 7 focused suite (`tests/test_phase7_asset_exploration_ledger.py`) | `9 passed in 4.46s` (0 failed, 0 skipped, 0 warnings) |
-| Full `tests/` regression suite (with Phase 7) | **`328 passed in 67.25s`** (0 failed, 0 skipped, 0 warnings) |
-| `python -m compileall -q core_engine.py adapters reporting tests` | Exit `0` |
+| Phase 7 focused suite (`tests/test_phase7_asset_exploration_ledger.py`) | `12 passed in 6.71s` (0 failed, 0 skipped, 0 warnings) |
+| Full `tests/` regression suite (with Phase 7 hardening) | **`331 passed in 67.15s`** (0 failed, 0 skipped, 0 warnings) |
+| `python -m compileall -q core_engine.py adapters reporting tests main.py` | Exit `0` |
 
 *Note:* During development, the first full regression run exposed two Phase 5 tests passing seeded `DetectionCandidate` objects with `evidence=()` into `assess_sqli()`. Guarding `if stored_candidate.evidence:` in `assess_sqli()` and `assess_xss()` (matching `add_result()`) resolved both cleanly without altering Phase 5/6 contracts.
 
@@ -104,5 +105,5 @@ Environment: Windows, Python `3.10.11`, project `.venv`, `playwright==1.65.2`, C
 
 - Pre-sync local Phase 4 snapshot preserved at `backup/local-phase4-snapshot` (`be15c00`).
 - Local `main` synced to `origin/main` (`f938c9d1124e76ffef77b3c47c1972bd63a7fdf4`).
-- Phase 7 implemented and committed locally on `phase7/asset-exploration-ledger`.
-- **Not pushed** to `origin` and **not merged** into `main`.
+- Phase 7 commits on `phase7/asset-exploration-ledger`: `a6df70f` (architecture docs), `4a34c59` (core Phase 7 implementation), `0fe0671` (initial Phase 7 audit), plus the hardening commit (`RLock`, stricter SQLite/proof tamper checks, `recover_interrupted_intents()`, stale edge/anchor cleanup, and 3 added tests).
+- Delivery via Pull Request targeting `main` (see commit/PR record in repository history).

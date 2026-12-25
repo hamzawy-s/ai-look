@@ -24,6 +24,7 @@ from .assets import (
 )
 from .ledger import (
     EvidenceArtifact,
+    EvidenceIntegrityError,
     ExplorationLedger,
     LedgerEdge,
     LedgerNode,
@@ -241,6 +242,9 @@ class AssessmentLedgerStore:
                     """,
                     (session.scan_id, asset.asset_id, json.dumps(asset.to_dict(), ensure_ascii=False)),
                 )
+            await self.conn.execute("DELETE FROM assessment_asset_edges WHERE scan_id = ?", (session.scan_id,))
+            await self.conn.execute("DELETE FROM assessment_ledger_edges WHERE scan_id = ?", (session.scan_id,))
+            await self.conn.execute("DELETE FROM assessment_node_anchors WHERE scan_id = ?", (session.scan_id,))
             for rel in session.assets.relationships():
                 await self.conn.execute(
                     """
@@ -383,24 +387,52 @@ class AssessmentLedgerStore:
 
         evidence_artifacts: List[EvidenceArtifact] = []
         async with self.conn.execute(
-            "SELECT content_sha256, artifact_json FROM assessment_evidence WHERE scan_id = ?",
+            "SELECT evidence_id, content_sha256, is_deterministic_proof, artifact_json FROM assessment_evidence WHERE scan_id = ?",
             (scan_id,),
         ) as cur:
-            async for stored_hash, artifact_json in cur:
+            async for stored_id, stored_hash, stored_proof, artifact_json in cur:
                 artifact = EvidenceArtifact.from_dict(json.loads(artifact_json))
+                if artifact.evidence_id != stored_id:
+                    raise EvidenceIntegrityError(
+                        f"stored evidence_id mismatch for evidence {artifact.evidence_id!r}"
+                    )
                 if artifact.content_sha256 != stored_hash:
-                    from .ledger import EvidenceIntegrityError
                     raise EvidenceIntegrityError(
                         f"stored hash column mismatch for evidence {artifact.evidence_id!r}"
+                    )
+                if int(artifact.is_deterministic_proof) != int(stored_proof):
+                    raise EvidenceIntegrityError(
+                        f"stored proof column mismatch for evidence {artifact.evidence_id!r}"
                     )
                 evidence_artifacts.append(artifact)
 
         ledger_nodes: List[LedgerNode] = []
         async with self.conn.execute(
-            "SELECT node_json FROM assessment_ledger_nodes WHERE scan_id = ?", (scan_id,)
+            "SELECT node_id, kind, status, node_json FROM assessment_ledger_nodes WHERE scan_id = ?", (scan_id,)
         ) as cur:
-            async for (node_json,) in cur:
-                ledger_nodes.append(LedgerNode.from_dict(json.loads(node_json)))
+            async for stored_node_id, stored_kind, stored_status, node_json in cur:
+                node = LedgerNode.from_dict(json.loads(node_json))
+                if node.node_id != stored_node_id or node.kind.value != stored_kind or node.status != stored_status:
+                    raise EvidenceIntegrityError(
+                        f"stored ledger node column mismatch for node {stored_node_id!r}"
+                    )
+                ledger_nodes.append(node)
+
+        stored_anchors = set()
+        async with self.conn.execute(
+            "SELECT node_id, asset_id FROM assessment_node_anchors WHERE scan_id = ?", (scan_id,)
+        ) as cur:
+            async for anchor_node_id, anchor_asset_id in cur:
+                stored_anchors.add((str(anchor_node_id), str(anchor_asset_id)))
+        expected_anchors = {
+            (node.node_id, asset_id)
+            for node in ledger_nodes
+            for asset_id in node.asset_ids
+        }
+        if stored_anchors != expected_anchors:
+            raise EvidenceIntegrityError(
+                f"stored node anchor mismatch for session {scan_id!r}"
+            )
 
         ledger_edges: List[LedgerEdge] = []
         async with self.conn.execute(

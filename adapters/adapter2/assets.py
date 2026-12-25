@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import threading
 from dataclasses import dataclass, replace
 from enum import Enum
 from html.parser import HTMLParser
@@ -294,6 +295,7 @@ class AssetInventory:
         self._scope_engine = scope_engine
         self._scan_date = normalize_scan_date(scan_date)
         self._allow_private_ips = bool(allow_private_ips)
+        self._lock = threading.RLock()
         self._assets: Dict[str, AssetRecord] = {}
         self._edges: Dict[Tuple[str, AssetRelationType, str], AssetRelationship] = {}
 
@@ -453,20 +455,21 @@ class AssetInventory:
         *,
         observed_at: Optional[str] = None,
     ) -> AssetRelationship:
-        if source_asset_id not in self._assets or target_asset_id not in self._assets:
-            raise ValueError("relationship endpoints must exist in AssetInventory")
-        key = (source_asset_id, relation, target_asset_id)
-        existing = self._edges.get(key)
-        if existing is not None:
-            return existing
-        rel = AssetRelationship(
-            source_asset_id=source_asset_id,
-            relation=relation,
-            target_asset_id=target_asset_id,
-            discovered_at=self._timestamp(observed_at),
-        )
-        self._edges[key] = rel
-        return rel
+        with self._lock:
+            if source_asset_id not in self._assets or target_asset_id not in self._assets:
+                raise ValueError("relationship endpoints must exist in AssetInventory")
+            key = (source_asset_id, relation, target_asset_id)
+            existing = self._edges.get(key)
+            if existing is not None:
+                return existing
+            rel = AssetRelationship(
+                source_asset_id=source_asset_id,
+                relation=relation,
+                target_asset_id=target_asset_id,
+                discovered_at=self._timestamp(observed_at),
+            )
+            self._edges[key] = rel
+            return rel
 
     # ---------------- public registration API ----------------
 
@@ -480,16 +483,17 @@ class AssetInventory:
     ) -> AssetRecord:
         parsed = ipaddress.ip_address(str(address).strip("[]"))
         canonical = str(parsed)
-        return self._upsert(
-            asset_type=AssetType.IP_ADDRESS,
-            canonical_key=canonical,
-            display_name=canonical,
-            scope_status=self.classify_ip_scope(canonical),
-            discovery_source=discovery_source,
-            provenance=provenance or "pinned DNS address",
-            host=canonical,
-            observed_at=observed_at,
-        )
+        with self._lock:
+            return self._upsert(
+                asset_type=AssetType.IP_ADDRESS,
+                canonical_key=canonical,
+                display_name=canonical,
+                scope_status=self.classify_ip_scope(canonical),
+                discovery_source=discovery_source,
+                provenance=provenance or "pinned DNS address",
+                host=canonical,
+                observed_at=observed_at,
+            )
 
     def register_url_hierarchy(
         self,
@@ -503,6 +507,28 @@ class AssetInventory:
         observed_at: Optional[str] = None,
     ) -> AssetRecord:
         """Register domain/host -> service -> app/api -> endpoint -> query params."""
+        with self._lock:
+            return self._register_url_hierarchy_unlocked(
+                url,
+                method=method,
+                discovery_source=discovery_source,
+                provenance=provenance,
+                pinned_ip=pinned_ip,
+                content_type=content_type,
+                observed_at=observed_at,
+            )
+
+    def _register_url_hierarchy_unlocked(
+        self,
+        url: str,
+        *,
+        method: str = "GET",
+        discovery_source: DiscoverySource = DiscoverySource.TARGET_SEED,
+        provenance: str = "",
+        pinned_ip: Optional[str] = None,
+        content_type: str = "",
+        observed_at: Optional[str] = None,
+    ) -> AssetRecord:
         scheme, host, port, path, query_params = _parse_http_url(url)
         http_method = (method or "GET").upper()
         ts = self._timestamp(observed_at)
@@ -697,34 +723,35 @@ class AssetInventory:
         if not clean_name:
             raise ValueError("parameter_name must be non-empty")
         loc = (parameter_location or "QUERY").upper()
-        endpoint = self.register_url_hierarchy(
-            endpoint_url,
-            method=method,
-            discovery_source=discovery_source,
-            provenance=provenance,
-            pinned_ip=pinned_ip,
-            observed_at=observed_at,
-        )
-        param_key = f"{endpoint.canonical_key}|{loc}|{clean_name}"
-        param_record = self._upsert(
-            asset_type=AssetType.PARAMETER,
-            canonical_key=param_key,
-            display_name=f"{clean_name} ({loc})",
-            scope_status=endpoint.scope_status,
-            discovery_source=discovery_source,
-            provenance=provenance or redact_url(endpoint_url),
-            parent_asset_id=endpoint.asset_id,
-            host=endpoint.host,
-            scheme=endpoint.scheme,
-            port=endpoint.port,
-            path=endpoint.path,
-            method=endpoint.method,
-            parameter_name=clean_name,
-            parameter_location=loc,
-            observed_at=observed_at,
-        )
-        self.add_relationship(endpoint.asset_id, AssetRelationType.CONTAINS, param_record.asset_id, observed_at=observed_at)
-        return param_record
+        with self._lock:
+            endpoint = self._register_url_hierarchy_unlocked(
+                endpoint_url,
+                method=method,
+                discovery_source=discovery_source,
+                provenance=provenance,
+                pinned_ip=pinned_ip,
+                observed_at=observed_at,
+            )
+            param_key = f"{endpoint.canonical_key}|{loc}|{clean_name}"
+            param_record = self._upsert(
+                asset_type=AssetType.PARAMETER,
+                canonical_key=param_key,
+                display_name=f"{clean_name} ({loc})",
+                scope_status=endpoint.scope_status,
+                discovery_source=discovery_source,
+                provenance=provenance or redact_url(endpoint_url),
+                parent_asset_id=endpoint.asset_id,
+                host=endpoint.host,
+                scheme=endpoint.scheme,
+                port=endpoint.port,
+                path=endpoint.path,
+                method=endpoint.method,
+                parameter_name=clean_name,
+                parameter_location=loc,
+                observed_at=observed_at,
+            )
+            self.add_relationship(endpoint.asset_id, AssetRelationType.CONTAINS, param_record.asset_id, observed_at=observed_at)
+            return param_record
 
     def register_auth_surface(
         self,
@@ -741,56 +768,59 @@ class AssetInventory:
         clean_name = sanitize_utf8_text(surface_name, max_length=128)
         if not clean_kind or not clean_name:
             raise ValueError("auth_kind and surface_name must be non-empty")
-        endpoint = self.register_url_hierarchy(
-            endpoint_url,
-            method=method,
-            discovery_source=discovery_source,
-            provenance=provenance,
-            observed_at=observed_at,
-        )
-        auth_key = f"{endpoint.canonical_key}|{clean_kind}|{clean_name}"
-        auth_record = self._upsert(
-            asset_type=AssetType.AUTH_SURFACE,
-            canonical_key=auth_key,
-            display_name=f"{clean_kind}: {clean_name}",
-            scope_status=endpoint.scope_status,
-            discovery_source=discovery_source,
-            provenance=provenance or redact_url(endpoint_url),
-            parent_asset_id=endpoint.asset_id,
-            host=endpoint.host,
-            scheme=endpoint.scheme,
-            port=endpoint.port,
-            path=endpoint.path,
-            method=endpoint.method,
-            auth_kind=clean_kind,
-            observed_at=observed_at,
-        )
-        self.add_relationship(endpoint.asset_id, AssetRelationType.PROTECTED_BY, auth_record.asset_id, observed_at=observed_at)
-        return auth_record
+        with self._lock:
+            endpoint = self._register_url_hierarchy_unlocked(
+                endpoint_url,
+                method=method,
+                discovery_source=discovery_source,
+                provenance=provenance,
+                observed_at=observed_at,
+            )
+            auth_key = f"{endpoint.canonical_key}|{clean_kind}|{clean_name}"
+            auth_record = self._upsert(
+                asset_type=AssetType.AUTH_SURFACE,
+                canonical_key=auth_key,
+                display_name=f"{clean_kind}: {clean_name}",
+                scope_status=endpoint.scope_status,
+                discovery_source=discovery_source,
+                provenance=provenance or redact_url(endpoint_url),
+                parent_asset_id=endpoint.asset_id,
+                host=endpoint.host,
+                scheme=endpoint.scheme,
+                port=endpoint.port,
+                path=endpoint.path,
+                method=endpoint.method,
+                auth_kind=clean_kind,
+                observed_at=observed_at,
+            )
+            self.add_relationship(endpoint.asset_id, AssetRelationType.PROTECTED_BY, auth_record.asset_id, observed_at=observed_at)
+            return auth_record
 
     def attach_technologies(self, asset_id: str, technologies: Iterable[str]) -> AssetRecord:
-        existing = self._assets.get(asset_id)
-        if existing is None:
-            raise KeyError(f"unknown asset_id: {asset_id}")
-        merged = tuple(
-            dict.fromkeys(
-                (*existing.technologies, *(sanitize_utf8_text(t, max_length=64) for t in technologies if t))
+        with self._lock:
+            existing = self._assets.get(asset_id)
+            if existing is None:
+                raise KeyError(f"unknown asset_id: {asset_id}")
+            merged = tuple(
+                dict.fromkeys(
+                    (*existing.technologies, *(sanitize_utf8_text(t, max_length=64) for t in technologies if t))
+                )
             )
-        )
-        updated = replace(existing, technologies=merged)
-        self._assets[asset_id] = updated
-        return updated
+            updated = replace(existing, technologies=merged)
+            self._assets[asset_id] = updated
+            return updated
 
     def attach_coverage_fingerprint(self, asset_id: str, fingerprint: str) -> AssetRecord:
-        existing = self._assets.get(asset_id)
-        if existing is None:
-            raise KeyError(f"unknown asset_id: {asset_id}")
-        if not fingerprint:
-            return existing
-        merged = tuple(dict.fromkeys((*existing.coverage_fingerprints, str(fingerprint))))
-        updated = replace(existing, coverage_fingerprints=merged)
-        self._assets[asset_id] = updated
-        return updated
+        with self._lock:
+            existing = self._assets.get(asset_id)
+            if existing is None:
+                raise KeyError(f"unknown asset_id: {asset_id}")
+            if not fingerprint:
+                return existing
+            merged = tuple(dict.fromkeys((*existing.coverage_fingerprints, str(fingerprint))))
+            updated = replace(existing, coverage_fingerprints=merged)
+            self._assets[asset_id] = updated
+            return updated
 
     def restore(
         self,
@@ -798,55 +828,63 @@ class AssetInventory:
         relationships: Iterable[AssetRelationship],
     ) -> None:
         """Restore persisted records while recomputing live scope status fail-closed."""
-        for record in records:
-            live_scope = self.reevaluate_record_scope(record)
-            self._assets[record.asset_id] = replace(record, scope_status=live_scope)
-        for rel in relationships:
-            if rel.source_asset_id in self._assets and rel.target_asset_id in self._assets:
-                self._edges[(rel.source_asset_id, rel.relation, rel.target_asset_id)] = rel
+        with self._lock:
+            for record in records:
+                live_scope = self.reevaluate_record_scope(record)
+                self._assets[record.asset_id] = replace(record, scope_status=live_scope)
+            for rel in relationships:
+                if rel.source_asset_id in self._assets and rel.target_asset_id in self._assets:
+                    self._edges[(rel.source_asset_id, rel.relation, rel.target_asset_id)] = rel
 
     # ---------------- queries ----------------
 
     def get(self, asset_id: str) -> Optional[AssetRecord]:
-        return self._assets.get(asset_id)
+        with self._lock:
+            return self._assets.get(asset_id)
 
     def all_assets(self) -> List[AssetRecord]:
-        return sorted(self._assets.values(), key=lambda r: (r.asset_type.value, r.canonical_key))
+        with self._lock:
+            return sorted(self._assets.values(), key=lambda r: (r.asset_type.value, r.canonical_key))
 
     def authorized_assets(self, asset_type: Optional[AssetType] = None) -> List[AssetRecord]:
-        return [
-            r for r in self.all_assets()
-            if r.scope_status == AssetScopeStatus.AUTHORIZED
-            and (asset_type is None or r.asset_type == asset_type)
-        ]
+        with self._lock:
+            return [
+                r for r in self.all_assets()
+                if r.scope_status == AssetScopeStatus.AUTHORIZED
+                and (asset_type is None or r.asset_type == asset_type)
+            ]
 
     def children_of(self, asset_id: str) -> List[AssetRecord]:
-        return [
-            self._assets[edge.target_asset_id]
-            for edge in self._edges.values()
-            if edge.source_asset_id == asset_id
-            and edge.relation == AssetRelationType.CONTAINS
-            and edge.target_asset_id in self._assets
-        ]
+        with self._lock:
+            return [
+                self._assets[edge.target_asset_id]
+                for edge in self._edges.values()
+                if edge.source_asset_id == asset_id
+                and edge.relation == AssetRelationType.CONTAINS
+                and edge.target_asset_id in self._assets
+            ]
 
     def relationships(self) -> List[AssetRelationship]:
-        return list(self._edges.values())
+        with self._lock:
+            return list(self._edges.values())
 
     def by_coverage_fingerprint(self, fingerprint: str) -> List[AssetRecord]:
-        return [r for r in self.all_assets() if fingerprint in r.coverage_fingerprints]
+        with self._lock:
+            return [r for r in self.all_assets() if fingerprint in r.coverage_fingerprints]
 
     def summary(self) -> Dict[str, Any]:
-        by_type: Dict[str, int] = {}
-        by_scope: Dict[str, int] = {}
-        for record in self._assets.values():
-            by_type[record.asset_type.value] = by_type.get(record.asset_type.value, 0) + 1
-            by_scope[record.scope_status.value] = by_scope.get(record.scope_status.value, 0) + 1
-        return {
-            "total_assets": len(self._assets),
-            "total_relationships": len(self._edges),
-            "by_type": dict(sorted(by_type.items())),
-            "by_scope": dict(sorted(by_scope.items())),
-        }
+        with self._lock:
+            by_type: Dict[str, int] = {}
+            by_scope: Dict[str, int] = {}
+            for record in self._assets.values():
+                by_type[record.asset_type.value] = by_type.get(record.asset_type.value, 0) + 1
+                by_scope[record.scope_status.value] = by_scope.get(record.scope_status.value, 0) + 1
+            return {
+                "total_assets": len(self._assets),
+                "total_relationships": len(self._edges),
+                "by_type": dict(sorted(by_type.items())),
+                "by_scope": dict(sorted(by_scope.items())),
+            }
 
 
 # ==========================================
