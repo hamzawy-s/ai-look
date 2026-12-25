@@ -30,4 +30,5 @@ Implemented strictly **without modifying protected `adapters/adapter2/scope.py`,
 
 - Base `main` (Phase 9 merged): `acd23f466319a9aca03b37f3abebe74509f2b055` (PR #8).
 - Branch: `phase10/scope-policy-authenticated-testing`.
-- Pull Request: pending creation/recording before merge.
+- Implementation Commit: `1435985`
+- Pull Request: https://github.com/hamzawy-s/ai-look/pull/9
