@@ -105,5 +105,5 @@ Environment: Windows, Python `3.10.11`, project `.venv`, `playwright==1.65.2`, C
 
 - Pre-sync local Phase 4 snapshot preserved at `backup/local-phase4-snapshot` (`be15c00`).
 - Local `main` synced to `origin/main` (`f938c9d1124e76ffef77b3c47c1972bd63a7fdf4`).
-- Phase 7 commits on `phase7/asset-exploration-ledger`: `a6df70f` (architecture docs), `4a34c59` (core Phase 7 implementation), `0fe0671` (initial Phase 7 audit), plus the hardening commit (`RLock`, stricter SQLite/proof tamper checks, `recover_interrupted_intents()`, stale edge/anchor cleanup, and 3 added tests).
-- Delivery via Pull Request targeting `main` (see commit/PR record in repository history).
+- Phase 7 commits on `phase7/asset-exploration-ledger`: `a6df70f` (architecture docs), `4a34c59` (core Phase 7 implementation), `0fe0671` (initial Phase 7 audit), `31b6ab0` (hardening: `RLock`, stricter SQLite/proof tamper checks, `recover_interrupted_intents()`, stale edge/anchor cleanup, and 3 added tests).
+- Pull Request: https://github.com/hamzawy-s/ai-look/pull/6
