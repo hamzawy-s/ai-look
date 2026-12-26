@@ -1,0 +1,13 @@
+{
+  "allowed_hosts": ["127.0.0.1"],
+  "allowed_schemes": ["http"],
+  "allowed_ports": [13000, 18080, 18081, 18888, 19000],
+  "allowed_path_prefixes": ["/"],
+  "excluded_path_prefixes": ["/logout"],
+  "allowed_methods": ["GET", "POST"],
+  "allowed_assessment_types": ["WEB", "API", "WAF_LAB", "LAB_FIXTURE"],
+  "max_requests_budget": 200,
+  "max_concurrency": 3,
+  "authorization_reference": "LOCAL-DOCKER-LAB-PHASE14",
+  "require_reference_for_external": true
+}
