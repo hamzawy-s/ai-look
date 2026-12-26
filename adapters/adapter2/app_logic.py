@@ -9,17 +9,20 @@ import asyncio
 import hashlib
 import secrets
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from core_engine import DeduplicationEngine
 
 from .approvals import ApprovalDecision, ApprovalGate, ApprovalLevel, ApprovalRequest
 from .budget import BudgetManager
-from .framework import AttemptStatus, BaseVulnerabilityAdapter, TestRequest, response_is_analyzable
+from .framework import AttemptStatus, BaseVulnerabilityAdapter, DetectionCandidate, Evidence, TestRequest, response_is_analyzable
 from .redaction import redact_url
 from .verification import VerificationOutcome, VerificationReport
 
 _SYNTHETIC_ORIGIN = "https://ailook-cors-check.invalid"
+_REDIRECT_CANARY_HOST = "ailook-redirect-canary.invalid"
+_REDIRECT_CANARY_URL = f"https://{_REDIRECT_CANARY_HOST}/check"
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
 def _sha256_text(text: str) -> str:
@@ -399,4 +402,125 @@ class AppLogicAdapter(BaseVulnerabilityAdapter):
             parameter="concurrency", method=method, strategy="race_bounded_4req_v1",
             outcome=VerificationOutcome.REJECTED, request_count=4, rounds_completed=1,
             reason=f"only {success_200}/4 concurrent requests succeeded (atomic guard held)",
+        )
+
+    @staticmethod
+    def _redirects_to_canary(status_code: int, headers: Dict[str, str]) -> bool:
+        if status_code not in _REDIRECT_STATUSES:
+            return False
+        loc = next((v.strip() for k, v in headers.items() if k.lower() == "location"), "")
+        if not loc:
+            return False
+        parsed = urlparse(loc)
+        return (parsed.hostname or "").rstrip(".").lower() == _REDIRECT_CANARY_HOST
+
+    async def screen_open_redirect(
+        self,
+        url: str,
+        parameter: str = "next",
+        *,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> Optional[DetectionCandidate]:
+        probe_url = f"{url}?{urlencode({parameter: _REDIRECT_CANARY_URL})}"
+        req = TestRequest(url=probe_url, method="GET", headers=headers or {}, follow_redirects=False)
+        out = await self.execute_request(req)
+        if not out.ok or out.response is None:
+            return None
+        if self._redirects_to_canary(out.response.status_code, out.response.headers):
+            ev = Evidence.from_attempt(req, out.response, "open_redirect_canary_location")
+            return DetectionCandidate(
+                finding_type="OPEN_REDIRECT",
+                target=redact_url(url),
+                parameter=parameter,
+                method="GET",
+                technique="open-redirect-canary-v1",
+                confidence=0.75,
+                evidence=(ev,),
+                reason=f"HTTP {out.response.status_code} Location pointed to synthetic canary host",
+                verification_required="repeated open redirect verification with local relative-path control",
+            )
+        return None
+
+    async def verify_open_redirect(
+        self,
+        url: str,
+        parameter: str = "next",
+        *,
+        headers: Optional[Dict[str, str]] = None,
+        candidate_fp: Optional[str] = None,
+    ) -> VerificationReport:
+        fp = self._dedup.fingerprint_for("GET", redact_url(url), "OPEN_REDIRECT", parameter)
+        cfp = candidate_fp or fp
+
+        # Negative control: relative local path must NOT redirect to canary host.
+        ctrl_url = f"{url}?{urlencode({parameter: '/ailook-local-control'})}"
+        ctrl_out = await self.execute_request(
+            TestRequest(url=ctrl_url, method="GET", headers=headers or {}, follow_redirects=False)
+        )
+        if ctrl_out.status in (AttemptStatus.SCOPE_REJECTED, AttemptStatus.WAF_BLOCKED):
+            return VerificationReport(
+                candidate_fingerprint=cfp, finding_fingerprint=fp,
+                finding_type="OPEN_REDIRECT", target=redact_url(url),
+                parameter=parameter, strategy="open_redirect_canary_v1",
+                outcome=VerificationOutcome.BLOCKED, reason=ctrl_out.reason,
+            )
+        if ctrl_out.response is None:
+            return VerificationReport(
+                candidate_fingerprint=cfp, finding_fingerprint=fp,
+                finding_type="OPEN_REDIRECT", target=redact_url(url),
+                parameter=parameter, strategy="open_redirect_canary_v1",
+                outcome=VerificationOutcome.INCONCLUSIVE, reason=ctrl_out.reason,
+            )
+        if self._redirects_to_canary(ctrl_out.response.status_code, ctrl_out.response.headers):
+            return VerificationReport(
+                candidate_fingerprint=cfp, finding_fingerprint=fp,
+                finding_type="OPEN_REDIRECT", target=redact_url(url),
+                parameter=parameter, strategy="open_redirect_canary_v1",
+                outcome=VerificationOutcome.INCONCLUSIVE, request_count=1,
+                reason="relative-path negative control unexpectedly redirected to canary host",
+            )
+
+        matched_rounds = 0
+        req_count = 1
+        for _ in range(2):
+            probe_url = f"{url}?{urlencode({parameter: _REDIRECT_CANARY_URL})}"
+            out = await self.execute_request(
+                TestRequest(url=probe_url, method="GET", headers=headers or {}, follow_redirects=False)
+            )
+            req_count += 1 if out.response is not None else 0
+            if out.status in (AttemptStatus.SCOPE_REJECTED, AttemptStatus.WAF_BLOCKED):
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="OPEN_REDIRECT", target=redact_url(url),
+                    parameter=parameter, strategy="open_redirect_canary_v1",
+                    outcome=VerificationOutcome.BLOCKED, request_count=req_count, reason=out.reason,
+                )
+            if out.response is None:
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="OPEN_REDIRECT", target=redact_url(url),
+                    parameter=parameter, strategy="open_redirect_canary_v1",
+                    outcome=VerificationOutcome.INCONCLUSIVE, request_count=req_count, reason=out.reason,
+                )
+            if self._redirects_to_canary(out.response.status_code, out.response.headers):
+                matched_rounds += 1
+            else:
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="OPEN_REDIRECT", target=redact_url(url),
+                    parameter=parameter, strategy="open_redirect_canary_v1",
+                    outcome=VerificationOutcome.REJECTED, request_count=req_count, rounds_completed=matched_rounds + 1,
+                    reason=f"endpoint did not redirect to synthetic canary host (HTTP {out.response.status_code})",
+                )
+
+        return VerificationReport(
+            candidate_fingerprint=cfp, finding_fingerprint=fp,
+            finding_type="OPEN_REDIRECT", target=redact_url(url),
+            parameter=parameter, strategy="open_redirect_canary_v1",
+            outcome=VerificationOutcome.VERIFIED, is_deterministic_proof=True,
+            proof_sha256=_sha256_text(f"open_redirect:{url}:{parameter}:{_REDIRECT_CANARY_HOST}"),
+            request_count=req_count, rounds_completed=2,
+            reason=f"VERIFIED open redirect to {_REDIRECT_CANARY_HOST} across 2 rounds; relative control clean",
+            cwe_id="CWE-601", severity="MEDIUM",
+            remediation="Validate redirect destinations against an exact allowlist or permit only relative internal paths.",
         )

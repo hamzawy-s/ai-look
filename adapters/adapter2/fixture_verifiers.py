@@ -223,6 +223,70 @@ class FixtureGatedVerifiers(BaseVulnerabilityAdapter):
             reason="disposable sentinel token was not returned by endpoint",
         )
 
+    async def verify_path_traversal_lab_fixture(
+        self,
+        url: str,
+        parameter: str,
+        *,
+        relative_sentinel_path: str = "../ailook_disposable_sentinel.txt",
+        sentinel_token: str,
+        missing_filename: str = "../ailook_nonexistent_control.txt",
+        candidate_fp: Optional[str] = None,
+    ) -> VerificationReport:
+        """Loopback-only path traversal proof using a disposable sentinel & control."""
+        fp = self._dedup.fingerprint_for("GET", redact_url(url), "PATH_TRAVERSAL", parameter)
+        cfp = candidate_fp or fp
+        if not self.allow_lab_fixtures or not _is_loopback_target(url):
+            return VerificationReport(
+                candidate_fingerprint=cfp, finding_fingerprint=fp,
+                finding_type="PATH_TRAVERSAL", target=redact_url(url), parameter=parameter,
+                strategy="path_traversal_disposable_sentinel_v1",
+                outcome=VerificationOutcome.BLOCKED,
+                reason="PATH_TRAVERSAL verifier is gated to allow_lab_fixtures=True on loopback targets only",
+            )
+        lowered = relative_sentinel_path.lower()
+        if any(bad in lowered for bad in ("/etc/", "passwd", "win.ini", "system32", "boot.ini")):
+            return VerificationReport(
+                candidate_fingerprint=cfp, finding_fingerprint=fp,
+                finding_type="PATH_TRAVERSAL", target=redact_url(url), parameter=parameter,
+                strategy="path_traversal_disposable_sentinel_v1",
+                outcome=VerificationOutcome.BLOCKED,
+                reason="only disposable test-owned relative sentinel paths are permitted",
+            )
+        neg_out = await self.execute_request(
+            TestRequest(url=f"{url}?{urlencode({parameter: missing_filename})}", method="GET", follow_redirects=False)
+        )
+        if neg_out.ok and neg_out.response and sentinel_token in neg_out.response.body:
+            return VerificationReport(
+                candidate_fingerprint=cfp, finding_fingerprint=fp,
+                finding_type="PATH_TRAVERSAL", target=redact_url(url), parameter=parameter,
+                strategy="path_traversal_disposable_sentinel_v1",
+                outcome=VerificationOutcome.INCONCLUSIVE, request_count=1,
+                reason="negative control unexpectedly returned sentinel token",
+            )
+        pos_out = await self.execute_request(
+            TestRequest(url=f"{url}?{urlencode({parameter: relative_sentinel_path})}", method="GET", follow_redirects=False)
+        )
+        if pos_out.ok and pos_out.response and response_is_analyzable(pos_out.response):
+            if pos_out.response.status_code == 200 and sentinel_token in pos_out.response.body:
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="PATH_TRAVERSAL", target=redact_url(url), parameter=parameter,
+                    strategy="path_traversal_disposable_sentinel_v1",
+                    outcome=VerificationOutcome.VERIFIED, is_deterministic_proof=True,
+                    proof_sha256=_sha256_text(sentinel_token), request_count=2, rounds_completed=1,
+                    reason="VERIFIED relative path traversal read disposable sentinel while control stayed clean",
+                    cwe_id="CWE-22", severity="HIGH",
+                    remediation="Canonicalize resolved paths and verify they remain strictly within the intended base directory.",
+                )
+        return VerificationReport(
+            candidate_fingerprint=cfp, finding_fingerprint=fp,
+            finding_type="PATH_TRAVERSAL", target=redact_url(url), parameter=parameter,
+            strategy="path_traversal_disposable_sentinel_v1",
+            outcome=VerificationOutcome.REJECTED, request_count=2 if pos_out.response else 1, rounds_completed=1,
+            reason="disposable sentinel token was not returned by traversal probe",
+        )
+
     async def verify_command_injection_deferred(self, url: str, parameter: str) -> VerificationReport:
         fp = self._dedup.fingerprint_for("GET", redact_url(url), "COMMAND_INJECTION", parameter)
         return VerificationReport(
