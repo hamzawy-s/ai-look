@@ -4,7 +4,7 @@
 
 ### An AI-Augmented, Lifecycle-Wide Web Application Security Assessment Platform
 
-![Phases 0–13 accepted](https://img.shields.io/badge/Phases%200%E2%80%9313-Accepted-691A26)
+![Phases 0–17 accepted](https://img.shields.io/badge/Phases%200%E2%80%9317-Accepted-691A26)
 ![Python 3.10](https://img.shields.io/badge/Python-3.10-36454F?logo=python&logoColor=white)
 [![GitHub stars](https://img.shields.io/github/stars/hamzawy-s/ai-look?style=flat&color=691A26)](https://github.com/hamzawy-s/ai-look/stargazers)
 
@@ -85,7 +85,9 @@ For a multi-adapter scan, create one `BudgetManager` and inject the same instanc
 | Backend fingerprinting | Passive signals from explicit response headers; no active fingerprinting requests. |
 | Asset Intelligence & Surface Discovery | Phase 7 `AssetInventory` (10 canonical SHA-256 asset types, fail-closed `ScopeEngine` classification, typed relationships), zero-network `PassiveAssetExtractor`, and bounded `TargetSurfaceDiscoveryAdapter` (`MAX_DISCOVERY_REQUESTS = 16`) routed through `execute_request()`. |
 | Exploration & Hypothesis Ledger | Phase 7 `ExplorationLedger` (`GOAL`, `INTENT`, `HYPOTHESIS`, `OBSERVATION`, `EVIDENCE`, `CANDIDATE`, `FINDING_REF`), 128-bit `claim_token` CAS fencing, anti-loop close/reopen rules, deterministic proof gates, `UntrustedDataEnvelope`, and `aiosqlite` `AssessmentLedgerStore` with SHA-256 integrity checks. |
-| SSRF, LFI, Command Injection | Adapter interfaces are present, but scans report **SKIPPED** pending controlled verification workflows. |
+| Command Injection | First-class Phase 16 `COMMAND_INJECTION` (`CWE-78`) chain (`cmd.py`, `cmd_verification.py`, `assess_cmdi`) hard-gated to loopback + `allow_lab_cmdi=True` + `LAB_FIXTURE` scope, using split-nonce `printf` canaries across 2 interleaved rounds (6 bounded exchanges). |
+| SSRF, LFI, Path Traversal | Loopback-only, fixture-gated deterministic verifiers (`lab.ssrf`, `lab.lfi`, `lab.path_traversal`) using owned callback listeners and disposable sentinel files; OS paths and metadata endpoints blocked. |
+| Autonomous Pipeline & Retest | Phase 17 `Adapter2PipelineRunner` registers 24 governed tools in `ToolRegistry` wired through `AutonomousPlanner`, `WorkerCoordinator`, `AssessmentOrchestrator`, and `build_default_retest_runners()` (23 finding types) via `main.py assess` and `main.py retest`. |
 | Orchestration and reporting | Deduplicated coverage, confirmed-finding lifecycle integration, asset/ledger snapshots, and separate candidate reporting. |
 
 ## Project progress
@@ -105,7 +107,11 @@ For a multi-adapter scan, create one `BudgetManager` and inject the same instanc
 | Phase 10 | Scope authorization policy, encrypted session vault & multi-role authz matrix | **Accepted** (PR #9, `49d0612`) |
 | Phase 11 | Generalized verifier, expanded checks, WAF comparative & exposure assessors | **Accepted** (PR #10, `d3963be`) |
 | Phase 12 | Deterministic retest engine & optional Adapter 1 source-hint bridge | **Accepted** (PR #11, `0f58c28`) |
-| Phase 13 | Unified CLI, `main.py` fix, SARIF 2.1.0 export, lab manifests & Level 3 benchmarks | **Implemented & verified** (`phase13/cli-sarif-lab-benchmarks`) |
+| Phase 13 | Unified CLI, `main.py` fix, SARIF 2.1.0 export, lab manifests & Level 3 benchmarks | **Accepted** (PR #12, `cdd51d3`) |
+| Phase 14 | Host environment audit, Docker Compose isolation repair, lab scope & E2E scripts | **Accepted** (PR #13, `7fb1e4b`) |
+| Phase 15 | Canonical taxonomy, `OPEN_REDIRECT`, `GRAPHQL_AUTHORIZATION_WEAKNESS`, `PATH_TRAVERSAL` & coverage matrix | **Accepted** (PR #14, `4374c47`) |
+| Phase 16 | First-class safe loopback `COMMAND_INJECTION` verification chain | **Accepted** (PR #15, `b701b78`) |
+| Phase 17 | Unified 24-tool CLI pipeline runner, planner expansion & real retest runner wiring | **Implemented & verified** (`phase17/end-to-end-orchestration-and-retest`, PR #16) |
 
 Phase 4–7 audits and unified architecture blueprints live under `docs/`:
 - [`docs/phase4-audit.md`](docs/phase4-audit.md), [`docs/phase5-audit.md`](docs/phase5-audit.md), [`docs/phase6-audit.md`](docs/phase6-audit.md), [`docs/phase7-audit.md`](docs/phase7-audit.md)
@@ -194,7 +200,8 @@ python main.py
 Run an authorized Adapter 2 assessment via the scope-required CLI (missing or out-of-scope `--scope-file` exits with code `2` and zero requests):
 
 ```powershell
-python main.py assess --scope-file scope.json --target http://127.0.0.1:13000/portal --project-id lab-demo --output-json report.json --output-csv report.csv --output-sarif report.sarif.json --allow-private-ips
+python main.py assess --scope-file scope.json --target http://127.0.0.1:13000/portal --project-id lab-demo --check-exposures --enable-lab-fixtures --output-json report.json --output-csv report.csv --output-sarif report.sarif.json --allow-private-ips
+python main.py retest --scope-file scope.json --target http://127.0.0.1:13000/portal --project-id lab-demo --enable-lab-fixtures --output-json retest.json --output-csv retest.csv --output-sarif retest.sarif.json --allow-private-ips
 ```
 
 See [`docs/adapter2-final-handover-report.md`](docs/adapter2-final-handover-report.md) for the complete architecture, capability matrix, and Level 3 benchmark summary, and [`lab/README.md`](lab/README.md) for the isolated Docker Compose lab manifests.
@@ -215,7 +222,7 @@ python -m pytest tests/test_phase6_xss_verification.py -v
 
 The browser tests use only controlled loopback fixtures. They require the pinned Playwright package and installed Chromium runtime.
 
-The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, request safety and TLS, budget accounting, detector behavior, Phase 5 safe SQLi verification (51 tests), Phase 6 isolated Chromium reflected-XSS verification (25 tests), Phase 7 asset intelligence/exploration ledger/persistence/hardening (12 tests), reporting, and controlled localhost integration through the real Phase 3 Request Engine. On Windows Python 3.10.11, the Phase 6 baseline passed **319 tests** (`65.43s`) and the Phase 7 branch passes **331 tests** (`67.15s`, 0 failures, 0 skips, 0 warnings); `compileall` passed.
+The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, request safety and TLS, budget accounting, detector behavior, Phase 5 safe SQLi verification (51 tests), Phase 6 isolated Chromium reflected-XSS verification (25 tests), Phase 7 asset intelligence/exploration ledger/persistence/hardening (12 tests), Phases 8–13 model routing, planner/workers, authz matrix, extended verifiers, WAF comparison, retest, SARIF 2.1.0, and benchmarks, plus Phases 14–17 lab manifest validation, taxonomy/coverage completion, safe Command Injection (13 scenarios), and unified CLI `assess`/`retest` E2E + SARIF source-hints tests. On Windows Python 3.10.11, the Phase 17 suite passes **357 tests** (`112.59s`, 0 failures, 0 skips, 0 warnings); `compileall` passed.
 
 ## Security and safety design
 
