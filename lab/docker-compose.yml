@@ -241,6 +241,11 @@ services:
         condition: service_healthy
       crapi-mongodb:
         condition: service_healthy
+      # Workshop migrations reference identity-owned tables (user_login);
+      # starting after identity avoids a first-boot migration race on
+      # fresh volumes (observed: "relation user_login does not exist").
+      crapi-identity:
+        condition: service_healthy
     environment:
       - DB_NAME=crapi
       - DB_USER=crapi

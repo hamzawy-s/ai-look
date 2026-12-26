@@ -21,6 +21,7 @@ from core_engine import FindingsPipeline
 from reporting.reporter import Reporter
 
 from .approvals import ApprovalGate
+from .auth_session import IdentityProfile, SessionVault
 from .authorization_policy import ScopeAuthorizationPolicy
 from .budget import BudgetManager
 from .context import create_context
@@ -57,6 +58,69 @@ def load_scope_policy_file(path: str | Path) -> ScopeAuthorizationPolicy:
     )
 
 
+class _SessionEngineWrapper:
+    """Thin governed wrapper: delegates every request to the canonical
+    RequestEngine (scope/DNS/TLS/budget enforcement unchanged) after merging
+    SessionVault headers that are released only for ACTIVE identities whose
+    allowed origin matches the request URL and whose scope authorizes it.
+    Per-request headers set by an adapter always win (case-insensitive).
+    Raw session values are registered for redaction by SessionVault and are
+    never logged here."""
+
+    def __init__(self, inner: Any, vault: SessionVault, identity_id: str) -> None:
+        self._inner = inner
+        self._vault = vault
+        self._identity_id = identity_id
+
+    async def send_request(self, method: str = "GET", url: str = "", **kwargs: Any) -> Any:
+        session_headers: Dict[str, str] = {}
+        try:
+            got = await self._vault.headers_for_request(self._identity_id, url, method)
+            if got:
+                session_headers = got
+        except Exception:
+            session_headers = {}
+        if session_headers:
+            merged: Dict[str, str] = dict(kwargs.get("headers") or {})
+            existing = {str(k).lower() for k in merged}
+            for key, value in session_headers.items():
+                if str(key).lower() not in existing:
+                    merged[key] = value
+            kwargs["headers"] = merged
+        return await self._inner.send_request(method=method, url=url, **kwargs)
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+async def _wrap_engine_with_session(
+    engine: Any,
+    policy: ScopeAuthorizationPolicy,
+    target: str,
+    session_file: str,
+    identity_override: Optional[str] = None,
+) -> Any:
+    """Load a local session file (JSON: identity_id/role/headers) into a
+    SessionVault restricted to the target origin, and wrap the engine."""
+    path = Path(session_file)
+    if not path.is_file():
+        raise FileNotFoundError(f"session file not found: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("session file must contain a JSON object")
+    identity_id = str(identity_override or data.get("identity_id") or "").strip()
+    headers = data.get("headers")
+    if not identity_id or not isinstance(headers, dict) or not headers:
+        raise ValueError("session file requires identity_id and a non-empty headers object")
+    vault = SessionVault(policy, approved_identities=policy.approved_identities)
+    profile = IdentityProfile(
+        identity_id=identity_id,
+        role=str(data.get("role") or "user"),
+    )
+    await vault.register_session(profile, {str(k): str(v) for k, v in headers.items()}, allowed_origins=(target,))
+    return _SessionEngineWrapper(engine, vault, identity_id)
+
+
 def _parse_seed_params(items: Sequence[str]) -> Dict[str, str]:
     params: Dict[str, str] = {}
     for item in items:
@@ -89,6 +153,13 @@ async def _run_assess(args: argparse.Namespace) -> int:
         policy,
         config=RequestConfig(allow_private_ips=bool(args.allow_private_ips)),
     )
+    if getattr(args, "session_file", None):
+        try:
+            engine = await _wrap_engine_with_session(engine, policy, args.target, args.session_file, args.session_identity)
+        except Exception as exc:
+            print(f"[DENY] Invalid session file: {exc}", file=sys.stderr)
+            await engine.aclose()
+            return 2
     pipeline = FindingsPipeline(db_name=args.db_path, enable_ai=False)
     store = AssessmentLedgerStore(args.db_path)
     reporter = Reporter()
@@ -174,6 +245,13 @@ async def _run_retest(args: argparse.Namespace) -> int:
         policy,
         config=RequestConfig(allow_private_ips=bool(args.allow_private_ips)),
     )
+    if getattr(args, "session_file", None):
+        try:
+            engine = await _wrap_engine_with_session(engine, policy, args.target, args.session_file, args.session_identity)
+        except Exception as exc:
+            print(f"[DENY] Invalid session file: {exc}", file=sys.stderr)
+            await engine.aclose()
+            return 2
     pipeline = FindingsPipeline(db_name=args.db_path, enable_ai=False)
     reporter = Reporter()
     try:
@@ -232,6 +310,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_assess.add_argument("--source-hints", default=None, help="Optional Adapter 1 SARIF 2.1.0 hints file")
     p_assess.add_argument("--max-cycles", type=int, default=4)
     p_assess.add_argument("--allow-private-ips", action="store_true")
+    p_assess.add_argument("--session-file", default=None, help="Local JSON session file (identity_id/role/headers); gitignored, never logged")
+    p_assess.add_argument("--session-identity", default=None, help="Override identity_id from the session file")
 
     p_retest = sub.add_parser("retest", help="Run a scope-gated finding retest with real verifiers")
     p_retest.add_argument("--scope-file", required=True)
@@ -242,6 +322,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_retest.add_argument("--seed-param", action="append", default=[])
     p_retest.add_argument("--enable-lab-fixtures", action="store_true")
     p_retest.add_argument("--allow-private-ips", action="store_true")
+    p_retest.add_argument("--session-file", default=None, help="Local JSON session file (identity_id/role/headers); gitignored, never logged")
+    p_retest.add_argument("--session-identity", default=None, help="Override identity_id from the session file")
     p_retest.add_argument("--output-json", default=None)
     p_retest.add_argument("--output-csv", default=None)
     p_retest.add_argument("--output-sarif", default=None)
