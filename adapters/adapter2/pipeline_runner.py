@@ -25,6 +25,7 @@ from .cmd import CommandInjectionDetector
 from .exposure_assessor import ExposureAssessor
 from .fixture_verifiers import FixtureGatedVerifiers
 from .models import TestOutcome
+from .nuclei_adapter import NucleiRunner, build_nuclei_tool_spec
 from .orchestrator import AssessmentOrchestrator, AssessmentResult
 from .planner import AutonomousPlanner
 from .source_hints import SourceHintBundle, ingest_source_hints
@@ -274,6 +275,9 @@ def build_default_tool_registry(
     reg.register(ToolSpec("lab.lfi", "Loopback-only disposable sentinel LFI check", ToolRiskLevel.SAFE_ACTIVE, ApprovalLevel.AUTO, ParamInput, lambda i: [(i.url, "GET")], (INJECTION_WORKER,), 2, ("VERIFICATION",), _h_lfi))
     reg.register(ToolSpec("lab.path_traversal", "Loopback-only relative sentinel traversal", ToolRiskLevel.SAFE_ACTIVE, ApprovalLevel.AUTO, ParamInput, lambda i: [(i.url, "GET")], (INJECTION_WORKER,), 2, ("VERIFICATION",), _h_traversal))
     reg.register(ToolSpec("cmdi.assess", "Loopback-only split-nonce printf CMDi check", ToolRiskLevel.SAFE_ACTIVE, ApprovalLevel.AUTO, ParamInput, lambda i: [(i.url, "GET" if i.parameter_location.upper() == "QUERY" else "POST")], (INJECTION_WORKER,), 3, ("VERIFICATION",), _h_cmdi))
+    # External Nuclei observations: operator-approved only, bounded scanner
+    # container on the lab network; results are hypotheses, never findings.
+    reg.register(build_nuclei_tool_spec(NucleiRunner(scope)))
     return reg
 
 
