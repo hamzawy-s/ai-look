@@ -4,7 +4,7 @@
 
 ### An AI-Augmented, Lifecycle-Wide Web Application Security Assessment Platform
 
-![Phases 0–7 accepted](https://img.shields.io/badge/Phases%200%E2%80%937-Accepted-691A26)
+![Phases 0–13 accepted](https://img.shields.io/badge/Phases%200%E2%80%9313-Accepted-691A26)
 ![Python 3.10](https://img.shields.io/badge/Python-3.10-36454F?logo=python&logoColor=white)
 [![GitHub stars](https://img.shields.io/github/stars/hamzawy-s/ai-look?style=flat&color=691A26)](https://github.com/hamzawy-s/ai-look/stargazers)
 
@@ -104,7 +104,8 @@ For a multi-adapter scan, create one `BudgetManager` and inject the same instanc
 | Phase 9 | Declarative tool registry, approval gates, bounded planner & specialist workers | **Accepted** (PR #8, `acd23f4`) |
 | Phase 10 | Scope authorization policy, encrypted session vault & multi-role authz matrix | **Accepted** (PR #9, `49d0612`) |
 | Phase 11 | Generalized verifier, expanded checks, WAF comparative & exposure assessors | **Accepted** (PR #10, `d3963be`) |
-| Phase 12 | Deterministic retest engine & optional Adapter 1 source-hint bridge | **Implemented & verified** (`phase12/retest-and-source-hints`) |
+| Phase 12 | Deterministic retest engine & optional Adapter 1 source-hint bridge | **Accepted** (PR #11, `0f58c28`) |
+| Phase 13 | Unified CLI, `main.py` fix, SARIF 2.1.0 export, lab manifests & Level 3 benchmarks | **Implemented & verified** (`phase13/cli-sarif-lab-benchmarks`) |
 
 Phase 4–7 audits and unified architecture blueprints live under `docs/`:
 - [`docs/phase4-audit.md`](docs/phase4-audit.md), [`docs/phase5-audit.md`](docs/phase5-audit.md), [`docs/phase6-audit.md`](docs/phase6-audit.md), [`docs/phase7-audit.md`](docs/phase7-audit.md)
@@ -190,7 +191,13 @@ The current entry point only initializes and closes the Core Engine:
 python main.py
 ```
 
-It does not start a scan. Assessment adapters are internal integration components and require a caller to provide authorized scope, a Phase 3 `RequestEngine`, scan identity, and (for multi-adapter runs) one shared `BudgetManager` instance.
+Run an authorized Adapter 2 assessment via the scope-required CLI (missing or out-of-scope `--scope-file` exits with code `2` and zero requests):
+
+```powershell
+python main.py assess --scope-file scope.json --target http://127.0.0.1:13000/portal --project-id lab-demo --output-json report.json --output-csv report.csv --output-sarif report.sarif.json --allow-private-ips
+```
+
+See [`docs/adapter2-final-handover-report.md`](docs/adapter2-final-handover-report.md) for the complete architecture, capability matrix, and Level 3 benchmark summary, and [`lab/README.md`](lab/README.md) for the isolated Docker Compose lab manifests.
 
 ## Testing
 

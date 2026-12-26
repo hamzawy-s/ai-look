@@ -6,6 +6,7 @@ from pathlib import Path
 from core_engine import Finding
 from adapters.adapter2.framework import DetectionCandidate
 from adapters.adapter2.sqli_verification import candidate_fingerprint
+from reporting.sarif import export_sarif as _export_sarif
 
 class Reporter:
     def export_scan_result(self, result, path: str) -> None:
@@ -91,3 +92,18 @@ class Reporter:
                 row["severity"] = f.severity.value
                 row["status"] = f.status.value
                 writer.writerow({key: row.get(key) for key in fields})
+
+    def export_sarif(
+        self,
+        findings: list[Finding],
+        path: str,
+        *,
+        candidates_count: int = 0,
+        coverage_count: int = 0,
+    ) -> dict:
+        return _export_sarif(
+            findings,
+            path,
+            candidates_count=candidates_count,
+            coverage_count=coverage_count,
+        )

@@ -1,0 +1,76 @@
+# AI Look Isolated Security Assessment Lab (Docker Compose)
+# WARNING: Intentionally vulnerable applications!
+# All host ports bind STRICTLY to 127.0.0.1 (never 0.0.0.0) and backends
+# run on an isolated internal Docker network. Never expose to public networks.
+
+services:
+  # Config A (direct, no WAF): OWASP Juice Shop
+  juice-shop:
+    image: bkimminich/juice-shop:v17.1.1
+    container_name: ailook-juice-shop
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:13000:3000"
+    networks:
+      - ailook_lab_internal
+
+  # Config B (behind ModSecurity + OWASP CRS WAF): Juice Shop proxy
+  waf-proxy:
+    image: owasp/modsecurity-crs:4.8.0-nginx-202411180111
+    container_name: ailook-waf-proxy
+    restart: unless-stopped
+    depends_on:
+      - juice-shop
+    environment:
+      - BACKEND=http://juice-shop:3000
+      - PORT=8080
+      - PARANOIA=2
+      - BLOCKING_PARANOIA=2
+      - ANOMALY_INBOUND=5
+      - ANOMALY_OUTBOUND=4
+    ports:
+      - "127.0.0.1:19000:8080"
+    volumes:
+      - ./waf/default.conf.template:/etc/nginx/templates/conf.d/default.conf.template:ro
+      - ./waf/crs-setup.override.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+      - waf_logs:/var/log/nginx
+    networks:
+      - ailook_lab_internal
+
+  # OWASP WebGoat
+  webgoat:
+    image: webgoat/webgoat:v2023.8
+    container_name: ailook-webgoat
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18080:8080"
+    networks:
+      - ailook_lab_internal
+
+  # DVWA (Damn Vulnerable Web Application)
+  dvwa:
+    image: vulnerables/web-dvwa:1.10.1
+    container_name: ailook-dvwa
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18081:80"
+    networks:
+      - ailook_lab_internal
+
+  # OWASP crAPI (optional profile: docker compose --profile crapi up -d)
+  crapi-web:
+    image: crapi/crapi-web:main
+    container_name: ailook-crapi-web
+    profiles: ["crapi"]
+    ports:
+      - "127.0.0.1:18888:8888"
+    networks:
+      - ailook_lab_internal
+
+volumes:
+  waf_logs:
+
+networks:
+  ailook_lab_internal:
+    driver: bridge
+    internal: true

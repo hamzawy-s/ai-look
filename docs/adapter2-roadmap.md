@@ -17,7 +17,13 @@
 
 ---
 
-## Phase 7 — Assessment Session, Asset Intelligence & Persistent Exploration Ledger *(Current Branch: `phase7/asset-exploration-ledger`)*
+- **Phase 7** — Hardened & merged via PR #6 (`0dd33d4`, `331` tests).
+- **Phase 8** — Shared Model-Agnostic Provider Manager, Encrypted Secrets, Router & Fine-Tune Prep — merged via PR #7 (`c1f7364`, `336` tests).
+- **Phase 9** — Declarative Tool Registry, Approval Gates, Bounded Planner & Specialist Workers — merged via PR #8 (`acd23f4`, `340` tests).
+- **Phase 10** — Scope Authorization Policy, Encrypted Session Vault & Multi-Role Authz Matrix — merged via PR #9 (`49d0612`, `343` tests).
+- **Phase 11** — Generalized Independent Verifier, Extended Chromium XSS, API/Logic/Lab Verifiers, WAF Comparative & Exposure Assessors — merged via PR #10 (`d3963be`, `345` tests).
+- **Phase 12** — Deterministic Retest Engine & Optional Adapter 1 Source-Hint Bridge — merged via PR #11 (`0f58c28`, `347` tests).
+- **Phase 13** — Unified CLI, `main.py` Fix, SARIF 2.1.0 Export, Isolated Docker Lab Manifests & Level 3 Benchmarks — implemented on `phase13/cli-sarif-lab-benchmarks`.
 
 - **Workstreams:** A (Asset Intelligence) + B (Exploration Ledger) + Prompt-Injection Envelope.
 - **Modules:** `adapters/adapter2/data_envelope.py`, `assets.py`, `ledger.py`, `session.py`, additive integration in `orchestrator.py` and `reporting/reporter.py`, additive `/app/portal` local fixture.
