@@ -1,0 +1,8 @@
+# Phase 16 — Safe First-Class Command Injection Integration (`COMMAND_INJECTION`)
+
+- **Canonical ID:** `COMMAND_INJECTION` (`CWE-78`, `Severity.CRITICAL`), normalized via `adapters/adapter2/taxonomy.py` (`CMDI`, `OS_COMMAND_INJECTION`, `RCE` aliases).
+- **Hard Authorization Gate:** Requires `allow_lab_cmdi=True`, loopback host (`127.0.0.1`, `::1`, `localhost`), `ScopeEngine.is_authorized(url, method)`, and `LAB_FIXTURE` assessment-type permission when `ScopeAuthorizationPolicy` is used. Zero requests leave otherwise.
+- **Safe Split-Nonce `printf` Canary:** Sends only `printf "%s%s" "<PART_A>" "<PART_B>"` across three minimal delimiter templates (`;`, `|`, `'; ... #`) on `QUERY`, `FORM`, and `JSON` inputs. Strips raw/URL-encoded/HTML-escaped probe forms before checking for contiguous `<PART_A><PART_B>`. Zero arbitrary shell commands, reverse shells, filesystem access, or external callbacks.
+- **Independent 2-Round Verification:** `CommandInjectionVerifier` runs 6 bounded interleaved exchanges (`Baseline`, `Canary`, `SafeInert` × 2) with `timeout_seconds=5.0` and `follow_redirects=False`, returning `CONFIRMED`, `REJECTED`, `INCONCLUSIVE`, `BLOCKED`, `NOT_TESTED`, or `ERROR`.
+- **Orchestrator & Retest Integration:** `AssessmentOrchestrator.add_result()` forbids unverified `COMMAND_INJECTION` findings; `assess_cmdi()` promotes only matching `CONFIRMED` reports with SHA-256 deterministic proof into Core `FindingsPipeline`, `ExplorationLedger`, JSON, CSV, and SARIF 2.1.0.
+- **Test Fixture Safety:** `tests/test_phase16_command_injection.py` uses a pure-Python loopback HTTP server that regex-parses `printf "%s%s"` — zero `subprocess` or host shell execution occurs during tests.

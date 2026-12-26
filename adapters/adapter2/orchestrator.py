@@ -14,7 +14,14 @@ from .assets import (
     SurfaceDiscoveryResult,
     TargetSurfaceDiscoveryAdapter,
 )
+from .cmd import CommandInjectionDetector
+from .cmd_verification import (
+    CommandInjectionVerificationOutcome,
+    CommandInjectionVerificationReport,
+    CommandInjectionVerifier,
+)
 from .coverage import CoverageCollector
+from .taxonomy import is_cmdi_finding_type
 from .framework import AdapterScanResult, DetectionCandidate, aggregate_coverage
 from .ledger import (
     EdgeRelation,
@@ -319,6 +326,10 @@ class AssessmentOrchestrator:
             if is_xss_finding_type(finding.type):
                 raise ValueError(
                     "XSS Findings must be promoted by assess_xss after a matching VERIFIED report"
+                )
+            if is_cmdi_finding_type(finding.type):
+                raise ValueError(
+                    "COMMAND_INJECTION Findings must be promoted by assess_cmdi after a matching CONFIRMED report"
                 )
             fingerprint = self.context.dedup_engine.generate_fingerprint(finding)
             finding.fingerprint = fingerprint
@@ -1406,6 +1417,86 @@ class AssessmentOrchestrator:
         )
         self._outcomes.append(coverage_outcome)
         return promoted
+
+    async def assess_cmdi(
+        self,
+        detector: CommandInjectionDetector,
+        parameters: Mapping[str, str],
+        *,
+        target_url: Optional[str] = None,
+        parameter_location: str = "QUERY",
+        method: str = "GET",
+    ) -> List[CommandInjectionVerificationReport]:
+        """Run safe split-nonce CMDi screening, independent 2-round verification, and promotion."""
+        if self._finalized:
+            raise RuntimeError("assessment has already been finalized")
+        if not isinstance(detector, CommandInjectionDetector):
+            raise TypeError("detector must be a CommandInjectionDetector")
+        if detector.request_engine is not self.context.request_engine:
+            raise ValueError("CMDi detector must reuse the assessment RequestEngine")
+        if detector.scope_engine is not self.context.scope_engine:
+            raise ValueError("CMDi detector must reuse the assessment ScopeEngine")
+        if self.context.budget_manager is None or detector.budget_manager is not self.context.budget_manager:
+            raise ValueError("CMDi detector must reuse the assessment BudgetManager")
+        if detector.scan_id != self.context.scan_id:
+            raise ValueError("CMDi detector scan_id must match the assessment")
+
+        dest = target_url or self.context.target_url
+        verifier = CommandInjectionVerifier(
+            detector.request_engine,
+            detector.scope_engine,
+            budget_manager=detector.budget_manager,
+            scan_id=detector.scan_id,
+            allow_lab_cmdi=detector.allow_lab_cmdi,
+            max_concurrent_requests=detector.max_concurrent_requests,
+        )
+        reports: List[CommandInjectionVerificationReport] = []
+
+        for parameter, original_value in parameters.items():
+            scan_res, delim_kind = await detector.scan_parameter_safe(
+                dest, parameter, original_value,
+                parameter_location=parameter_location, method=method,
+            )
+            if scan_res.findings:
+                raise ValueError("CommandInjectionDetector must return candidates, never confirmed Findings")
+            if not scan_res.candidates:
+                self.context.coverage.record(
+                    input_id=str(parameter),
+                    test_family="COMMAND_INJECTION",
+                    outcome=scan_res.coverage_outcome,
+                    target=redact_url(dest),
+                    finding_type="COMMAND_INJECTION",
+                    parameter=str(parameter),
+                    method="GET" if parameter_location.upper() == "QUERY" else ("POST" if method.upper() == "GET" else method.upper()),
+                    parameter_location=parameter_location.upper(),
+                    evidence=[scan_res.reason] if scan_res.reason else [],
+                    reason=scan_res.reason,
+                )
+                self._outcomes.append(scan_res.coverage_outcome)
+                continue
+
+            for cand in scan_res.candidates:
+                stored = self._store_candidate(cand)
+                cid = candidate_fingerprint(stored)
+                ver_report = await verifier.verify(
+                    stored, original_value,
+                    parameter_location=parameter_location,
+                    delimiter_kind=delim_kind or "semicolon",
+                )
+                reports.append(ver_report)
+                if ver_report.outcome == CommandInjectionVerificationOutcome.CONFIRMED:
+                    key = self._candidate_key(stored)
+                    self._candidates.pop(key, None)
+                    self.record_verification_report(
+                        ver_report.to_verification_report(),
+                        test_family="COMMAND_INJECTION",
+                    )
+                else:
+                    self.record_verification_report(
+                        ver_report.to_verification_report(),
+                        test_family="COMMAND_INJECTION",
+                    )
+        return reports
 
     async def finalize(self, report_path: Optional[str] = None) -> AssessmentResult:
         if self._finalized:
