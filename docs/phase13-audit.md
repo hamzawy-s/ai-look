@@ -61,4 +61,5 @@ Phase 13 completes the Adapter 2 roadmap (Phases 7–13) by adding an operator-f
 
 - Base `main` (Phase 12 merged): `0f58c28fab683f1e608dcc0f14f0e3d9d676b077` (PR #11).
 - Branch: `phase13/cli-sarif-lab-benchmarks`.
-- Pull Request: pending creation/recording before merge.
+- Implementation Commit: `0b0b658`
+- Pull Request: https://github.com/hamzawy-s/ai-look/pull/12

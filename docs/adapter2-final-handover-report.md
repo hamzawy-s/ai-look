@@ -17,7 +17,7 @@
 | Phase 10 | `phase10/scope-policy-authenticated-testing` | https://github.com/hamzawy-s/ai-look/pull/9 | `49d0612a245d326c08060e03f732a856c22799fe` |
 | Phase 11 | `phase11/verification-waf-exposure-expansion` | https://github.com/hamzawy-s/ai-look/pull/10 | `d3963be615e9d1f399b2b6cbdc9ce80b11553016` |
 | Phase 12 | `phase12/retest-and-source-hints` | https://github.com/hamzawy-s/ai-look/pull/11 | `0f58c28fab683f1e608dcc0f14f0e3d9d676b077` |
-| Phase 13 | `phase13/cli-sarif-lab-benchmarks` | *(pending PR #12 creation)* | *(pending merge)* |
+| Phase 13 | `phase13/cli-sarif-lab-benchmarks` | https://github.com/hamzawy-s/ai-look/pull/12 | `0b0b658` *(merged via PR #12)* |
 
 Preserved branches & files:
 - `backup/local-phase4-snapshot` (`be15c00`) preserved untouched.
