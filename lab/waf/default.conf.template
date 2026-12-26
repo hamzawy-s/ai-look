@@ -5,8 +5,10 @@ server {
     listen ${PORT};
     server_name localhost;
 
-    access_log /var/log/nginx/ailook_access.log;
-    error_log  /var/log/nginx/ailook_error.log warn;
+    # Logging uses the image default (logging.conf): access/error logs are
+    # symlinked to stdout/stderr. File logs under /var/log/nginx are not
+    # writable by the unprivileged nginx user (uid 101) when that directory
+    # is shadowed by a fresh volume, which caused nginx [emerg] failures.
 
     # Reverse-proxy denied internal route
     location /internal/ {

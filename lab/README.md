@@ -2,7 +2,7 @@
 
 Reproducible, pinned, `127.0.0.1`-only Docker Compose manifests for running Adapter 2 against intentionally vulnerable web applications and comparing **Configuration A** (direct Juice Shop) against **Configuration B** (ModSecurity + OWASP CRS WAF reverse proxy).
 
-> **Host Execution Status (Phase 14 Audit):** Docker Desktop and WSL2 are **not installed** on the development host (`IS_ADMIN=False`, `HypervisorPresent=False`, `C:` only `7.95 GB` free, `D:` `84.44 GB` free). See [`docs/phase14-docker-deployment.md`](../docs/phase14-docker-deployment.md) for the exact official Windows UAC + WSL2 reboot + `D:\Docker` installation steps. Do **not** claim containers ran until `docker compose ps` reports them `healthy` on a Docker-enabled host.
+> **Host Execution Status (updated 2026-12-26):** Docker Desktop 4.103.0 / WSL2 is installed and verified on this host (data root `D:\Docker\wsl`). The full lab (Juice Shop, ModSecurity CRS WAF, WebGoat, DVWA, and crAPI via `--profile crapi`) was deployed with `setup.ps1` and every service reported `healthy`; `run-docker-e2e.ps1 -IncludeCrapi` assessments completed against all five targets (`artifacts\docker-e2e\`). See [`docs/phase14-e2e-results.md`](../docs/phase14-e2e-results.md) Section A for actual results, Compose fixes applied (pinned image tags that exist on Docker Hub: `owasp/modsecurity-crs:4.8.0-nginx-202411071011`, `vulnerables/web-dvwa:latest`, crAPI `1.1.6-rc8` set), and honest assessment limitations.
 
 ## Two-Network Isolation Architecture
 
@@ -13,9 +13,9 @@ Reproducible, pinned, `127.0.0.1`-only Docker Compose manifests for running Adap
 | Service | Host Port | Profile | Purpose |
 |---|---:|---|---|
 | `juice-shop` (`bkimminich/juice-shop:v17.1.1`) | `127.0.0.1:13000` | default | Config A (no WAF): auth, authz, SQLi, XSS, business logic |
-| `waf-proxy` (`owasp/modsecurity-crs:4.8.0-nginx-202411180111`) | `127.0.0.1:19000` | default | Config B (ModSecurity CRS WAF + Nginx rate limit & `/internal/` deny) |
+| `waf-proxy` (`owasp/modsecurity-crs:4.8.0-nginx-202411071011`) | `127.0.0.1:19000` | default | Config B (ModSecurity CRS WAF + Nginx rate limit & `/internal/` deny) |
 | `webgoat` (`webgoat/webgoat:v2023.8`) | `127.0.0.1:18080` | default | Guided web security training scenarios |
-| `dvwa` (`vulnerables/web-dvwa:1.10.1`) | `127.0.0.1:18081` | default | SQLi, XSS, LFI, CMDi, auth & configuration scenarios |
+| `dvwa` (`vulnerables/web-dvwa:latest`) | `127.0.0.1:18081` | default | SQLi, XSS, LFI, CMDi, auth & configuration scenarios |
 | `crapi-web` + backend services/DBs (`--profile crapi`) | `127.0.0.1:18888` | `crapi` | Optional REST/BOLA/BFLA API security stack |
 
 ## Usage (on a Docker-enabled host after WSL2 reboot)

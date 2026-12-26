@@ -19,6 +19,11 @@ htmlcov/
 .vscode/
 .idea/
 
+# Phase 18 local lab sessions / generated scan artifacts (never commit)
+*.session.json
+artifacts/phase18/
+lab/.env.*
+
 # Local databases, logs, and generated scan reports
 *.db
 *.sqlite

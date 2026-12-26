@@ -22,7 +22,7 @@ services:
     ports:
       - "127.0.0.1:13000:3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"]
+      test: ["CMD", "/nodejs/bin/node", "-e", "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 6
@@ -33,7 +33,7 @@ services:
 
   # Config B (behind ModSecurity + OWASP CRS WAF): Juice Shop reverse proxy
   waf-proxy:
-    image: owasp/modsecurity-crs:4.8.0-nginx-202411180111
+    image: owasp/modsecurity-crs:4.8.0-nginx-202411071011
     container_name: ailook-waf-proxy
     restart: unless-stopped
     security_opt:
@@ -59,7 +59,6 @@ services:
     volumes:
       - ./waf/default.conf.template:/etc/nginx/templates/conf.d/default.conf.template:ro
       - ./waf/crs-setup.override.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
-      - waf_logs:/var/log/nginx
     networks:
       - ailook_lab_loopback
       - ailook_lab_internal
@@ -84,7 +83,7 @@ services:
 
   # DVWA (Damn Vulnerable Web Application)
   dvwa:
-    image: vulnerables/web-dvwa:1.10.1
+    image: vulnerables/web-dvwa:latest
     container_name: ailook-dvwa
     restart: unless-stopped
     security_opt:
@@ -92,7 +91,7 @@ services:
     ports:
       - "127.0.0.1:18081:80"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:80/login.php >/dev/null || exit 1"]
+      test: ["CMD", "php", "-r", "$$c=@file_get_contents('http://127.0.0.1/login.php'); exit($$c===false);"]
       interval: 20s
       timeout: 5s
       retries: 6
@@ -127,6 +126,9 @@ services:
     profiles: ["crapi"]
     security_opt:
       - "no-new-privileges:true"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=crapi_lab_only
     healthcheck:
       test: ["CMD-SHELL", "mongo --eval 'db.adminCommand(\"ping\")' >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -152,7 +154,7 @@ services:
       - ailook_lab_internal
 
   crapi-identity:
-    image: crapi/crapi-identity:v1.0.0
+    image: crapi/crapi-identity:1.1.6-rc8
     container_name: ailook-crapi-identity
     profiles: ["crapi"]
     security_opt:
@@ -168,10 +170,26 @@ services:
       - DB_PASSWORD=crapi_lab_only
       - DB_HOST=crapi-postgres
       - DB_PORT=5432
+      - SERVER_PORT=8080
+      - TLS_ENABLED=false
+      - JWT_SECRET=crapi
       - MAILHOG_HOST=crapi-mailhog
       - MAILHOG_SMTP_PORT=1025
+      - MAILHOG_PORT=1025
+      - MAILHOG_DOMAIN=example.com
+      - SMTP_HOST=smtp.example.com
+      - SMTP_PORT=587
+      - SMTP_EMAIL=user@example.com
+      - SMTP_PASS=xxxxxxxxxxxxxx
+      - SMTP_FROM=no-reply@example.com
+      - SMTP_AUTH=true
+      - SMTP_STARTTLS=true
+      - JWT_EXPIRATION=604800000
+      - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      - ENABLE_SHELL_INJECTION=false
+      - ENABLE_LOG4J=false
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/identity/api/v2/user/videos || exit 1"]
+      test: ["CMD", "/app/health.sh"]
       interval: 20s
       timeout: 5s
       retries: 6
@@ -180,7 +198,7 @@ services:
       - ailook_lab_internal
 
   crapi-community:
-    image: crapi/crapi-community:v1.0.0
+    image: crapi/crapi-community:1.1.6-rc8
     container_name: ailook-crapi-community
     profiles: ["crapi"]
     security_opt:
@@ -196,10 +214,15 @@ services:
       - DB_PASSWORD=crapi_lab_only
       - DB_HOST=crapi-postgres
       - DB_PORT=5432
+      - SERVER_PORT=8087
+      - IDENTITY_SERVICE=crapi-identity:8080
       - MONGO_DB_HOST=crapi-mongodb
       - MONGO_DB_PORT=27017
+      - MONGO_DB_USER=admin
+      - MONGO_DB_PASSWORD=crapi_lab_only
+      - MONGO_DB_NAME=crapi
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8087/community/api/v2/coupon/validate-coupon || exit 1"]
+      test: ["CMD", "/app/health.sh"]
       interval: 20s
       timeout: 5s
       retries: 6
@@ -208,7 +231,7 @@ services:
       - ailook_lab_internal
 
   crapi-workshop:
-    image: crapi/crapi-workshop:v1.0.0
+    image: crapi/crapi-workshop:1.1.6-rc8
     container_name: ailook-crapi-workshop
     profiles: ["crapi"]
     security_opt:
@@ -218,16 +241,28 @@ services:
         condition: service_healthy
       crapi-mongodb:
         condition: service_healthy
+      # Workshop migrations reference identity-owned tables (user_login);
+      # starting after identity avoids a first-boot migration race on
+      # fresh volumes (observed: "relation user_login does not exist").
+      crapi-identity:
+        condition: service_healthy
     environment:
       - DB_NAME=crapi
       - DB_USER=crapi
       - DB_PASSWORD=crapi_lab_only
       - DB_HOST=crapi-postgres
       - DB_PORT=5432
+      - SERVER_PORT=8000
+      - SECRET_KEY=crapi
+      - API_GATEWAY_URL=https://api.mypremiumdealership.com
+      - IDENTITY_SERVICE=crapi-identity:8080
       - MONGO_DB_HOST=crapi-mongodb
       - MONGO_DB_PORT=27017
+      - MONGO_DB_USER=admin
+      - MONGO_DB_PASSWORD=crapi_lab_only
+      - MONGO_DB_NAME=crapi
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8000/workshop/api/mechanic/ || exit 1"]
+      test: ["CMD", "/app/health.sh"]
       interval: 20s
       timeout: 5s
       retries: 6
@@ -236,7 +271,7 @@ services:
       - ailook_lab_internal
 
   crapi-web:
-    image: crapi/crapi-web:v1.0.0
+    image: crapi/crapi-web:1.1.6-rc8
     container_name: ailook-crapi-web
     profiles: ["crapi"]
     security_opt:
@@ -248,6 +283,14 @@ services:
         condition: service_healthy
       crapi-workshop:
         condition: service_healthy
+    environment:
+      - HTTP_PROTOCOL=http
+      - COMMUNITY_SERVICE=crapi-community:8087
+      - IDENTITY_SERVICE=crapi-identity:8080
+      - WORKSHOP_SERVICE=crapi-workshop:8000
+      # No chatbot backend in this lab profile; placeholder keeps the
+      # OpenResty upstream resolvable at startup (/chatbot/ returns 404).
+      - CHATBOT_SERVICE=crapi-identity:8080
     ports:
       - "127.0.0.1:18888:80"
     healthcheck:
@@ -261,7 +304,6 @@ services:
       - ailook_lab_internal
 
 volumes:
-  waf_logs:
   crapi_postgres_data:
   crapi_mongo_data:
 
