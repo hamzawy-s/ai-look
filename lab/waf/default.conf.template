@@ -1,0 +1,30 @@
+# Reverse-proxy template for AI Look Config B (WAF-fronted) lab target
+limit_req_zone $binary_remote_addr zone=ailook_lab_limit:10m rate=10r/s;
+
+server {
+    listen ${PORT};
+    server_name localhost;
+
+    access_log /var/log/nginx/ailook_access.log;
+    error_log  /var/log/nginx/ailook_error.log warn;
+
+    # Reverse-proxy denied internal route
+    location /internal/ {
+        return 403 '{"blocked":true,"rule_id":"PROXY-900001"}';
+    }
+
+    # Bounded rate-limited API endpoint for lab testing
+    location /api/limited {
+        limit_req zone=ailook_lab_limit burst=3 nodelay;
+        limit_req_status 429;
+        proxy_pass ${BACKEND};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location / {
+        proxy_pass ${BACKEND};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
