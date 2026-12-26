@@ -36,6 +36,67 @@ _DEFAULT_PATHS: Tuple[Tuple[str, str, str], ...] = (
     ("/.well-known/security-repo.txt", "EXPOSED_REPO_REFERENCE", "INFO"),
 )
 _CANARY_PATTERN = re.compile(r"\b(?:AILOOK_CANARY_[A-Za-z0-9_-]+|SYNTHETIC_KEY_[A-Za-z0-9_-]+)\b")
+_KEY_VALUE_PATTERN = re.compile(r"(?m)^\s*[A-Za-z_][A-Za-z0-9_]*\s*=")
+_SPA_SHELL_MARKERS = ("<app-root", 'id="root"', "id='root'", "__next_data__", '<div id="root">')
+
+_DEFAULT_PATHS = _DEFAULT_PATHS + (
+    # Real Juice Shop endpoints discovered by Nuclei comparison (Phase 19):
+    ("/api-docs/swagger.json", "EXPOSED_API_DOCUMENTATION", "LOW"),
+    ("/metrics", "EXPOSED_DEBUG_INFO", "MEDIUM"),
+)
+
+
+def _is_html_document(body: str) -> bool:
+    head = (body or "").lstrip().lower()[:512]
+    return head.startswith("<!doctype") or head.startswith("<html") or "<html" in head[:256]
+
+
+def _is_spa_shell(body: str) -> bool:
+    if not _is_html_document(body):
+        return False
+    lowered = (body or "").lower()
+    return any(marker in lowered for marker in _SPA_SHELL_MARKERS)
+
+
+def _json_object(body: str) -> bool:
+    import json as _json
+
+    try:
+        parsed = _json.loads(body or "")
+    except Exception:
+        return False
+    return isinstance(parsed, dict)
+
+
+def _exposure_signature_ok(category: str, body: str) -> Tuple[bool, str]:
+    """Content-signature validation (Phase 20).
+
+    HTTP 200 alone is not exposure evidence: SPA front-ends answer every
+    unknown path with the same application shell (verified against Juice
+    Shop/crAPI: identical 3748-byte index for /.env.example, /openapi.json,
+    /debug/config, ...). Each category therefore requires a body signature
+    of the actual resource; synthetic canaries bypass this check because a
+    canary planted in a served file is itself the signature.
+    """
+    if category == "EXPOSED_API_DOCUMENTATION":
+        lowered = (body or "").lower()
+        ok = _json_object(body) and ('"openapi"' in lowered or '"swagger"' in lowered or "swagger-ui" in lowered)
+        ok = ok or "swagger-ui" in lowered or "static distribution bundle" in lowered
+        return ok, "expected JSON OpenAPI/Swagger descriptor or Swagger UI bundle"
+    if category == "EXPOSED_CONFIG_FILE":
+        return bool(_KEY_VALUE_PATTERN.search(body or "")), "expected KEY=VALUE config content"
+    if category == "EXPOSED_DEBUG_INFO":
+        text = body or ""
+        ok = (
+            _json_object(text)
+            or text.lstrip().startswith("# HELP")
+            or "# TYPE " in text
+            or bool(_KEY_VALUE_PATTERN.search(text))
+        )
+        return ok, "expected JSON debug/config, KEY=VALUE lines, or Prometheus metrics text"
+    if category in ("EXPOSED_BACKUP_ARTIFACT", "EXPOSED_REPO_REFERENCE"):
+        return not _is_html_document(body), "expected a non-HTML file body"
+    return not _is_spa_shell(body), "expected a non-SPA-shell body"
 
 
 def _sha256_text(text: str) -> str:
@@ -127,6 +188,20 @@ class ExposureAssessor(BaseVulnerabilityAdapter):
             canaries = sorted(set(_CANARY_PATTERN.findall(preview1)) | set(_CANARY_PATTERN.findall(preview2)))
             for secret_val in canaries:
                 register_redaction_secret(secret_val)
+            if not canaries:
+                sig_ok, sig_detail = _exposure_signature_ok(category, preview1)
+                if not sig_ok:
+                    shell_note = " (SPA application shell fallback)" if _is_spa_shell(preview1) else ""
+                    reports.append(
+                        VerificationReport(
+                            candidate_fingerprint=fp, finding_fingerprint=fp,
+                            finding_type=category, target=redact_url(url), parameter=path,
+                            strategy="exposure_bounded_refetch_v1",
+                            outcome=VerificationOutcome.REJECTED, request_count=2, rounds_completed=2,
+                            reason=f"HTTP 200 body failed {category} signature check{shell_note}: {sig_detail}",
+                        )
+                    )
+                    continue
             effective_type = "EXPOSED_SYNTHETIC_CREDENTIAL" if canaries else category
             effective_sev = "HIGH" if canaries else severity
             eff_fp = self._dedup.fingerprint_for("GET", redact_url(url), effective_type, path)

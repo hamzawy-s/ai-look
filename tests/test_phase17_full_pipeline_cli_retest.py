@@ -183,7 +183,8 @@ def test_cli_full_pipeline_assess_and_retest_lifecycle(tmp_path, monkeypatch):
         )
         assert assess_proc.returncode == 0, f"stderr:\n{assess_proc.stderr}\nstdout:\n{assess_proc.stdout}"
         summary = json.loads(assess_proc.stdout.strip().splitlines()[-1])
-        assert summary["tools_registered"] == 24
+        # 25 since Phase 19 (governed external.nuclei.observe added; was 24 in Phase 17).
+        assert summary["tools_registered"] == 25
         assert summary["planner_cycles"] >= 2
         assert summary["worker_traces"] >= 5
         assert summary["requests_used"] > 0
