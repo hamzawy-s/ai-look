@@ -375,3 +375,93 @@ class APISecurityAdapter(BaseVulnerabilityAdapter):
             cwe_id="CWE-770", severity="LOW",
             remediation="Enforce server-side or reverse-proxy rate limiting returning HTTP 429 and Retry-After.",
         )
+
+    async def verify_graphql_authorization(
+        self,
+        url: str,
+        *,
+        query: str,
+        expected_private_marker: str,
+        privileged_headers: Dict[str, str],
+        low_priv_headers: Optional[Dict[str, str]] = None,
+        candidate_fp: Optional[str] = None,
+    ) -> VerificationReport:
+        """2-round differential check verifying GraphQL resolver authorization."""
+        fp = self._dedup.fingerprint_for("POST", redact_url(url), "GRAPHQL_AUTHORIZATION_WEAKNESS", "query")
+        cfp = candidate_fp or fp
+        if not expected_private_marker:
+            return VerificationReport(
+                candidate_fingerprint=cfp, finding_fingerprint=fp,
+                finding_type="GRAPHQL_AUTHORIZATION_WEAKNESS", target=redact_url(url),
+                parameter="query", method="POST", strategy="graphql_authz_differential_v1",
+                outcome=VerificationOutcome.INCONCLUSIVE,
+                reason="expected_private_marker is required for deterministic GraphQL authz proof",
+            )
+        body = json.dumps({"query": query})
+        priv_hdrs = {"Content-Type": "application/json", **privileged_headers}
+        low_hdrs = {"Content-Type": "application/json", **(low_priv_headers or {})}
+        req_count = 0
+        leaked_rounds = 0
+
+        for rnd in range(1, 3):
+            priv_out = await self.execute_request(
+                TestRequest(url=url, method="POST", headers=priv_hdrs, body=body, follow_redirects=False)
+            )
+            req_count += 1 if priv_out.response is not None else 0
+            if priv_out.status in (AttemptStatus.SCOPE_REJECTED, AttemptStatus.WAF_BLOCKED):
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="GRAPHQL_AUTHORIZATION_WEAKNESS", target=redact_url(url),
+                    parameter="query", method="POST", strategy="graphql_authz_differential_v1",
+                    outcome=VerificationOutcome.BLOCKED, request_count=req_count, reason=priv_out.reason,
+                )
+            if not priv_out.ok or priv_out.response is None or expected_private_marker not in priv_out.response.body:
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="GRAPHQL_AUTHORIZATION_WEAKNESS", target=redact_url(url),
+                    parameter="query", method="POST", strategy="graphql_authz_differential_v1",
+                    outcome=VerificationOutcome.INCONCLUSIVE, request_count=req_count,
+                    reason=f"privileged GraphQL baseline did not return marker (round {rnd})",
+                )
+
+            low_out = await self.execute_request(
+                TestRequest(url=url, method="POST", headers=low_hdrs, body=body, follow_redirects=False)
+            )
+            req_count += 1 if low_out.response is not None else 0
+            if low_out.status in (AttemptStatus.SCOPE_REJECTED, AttemptStatus.WAF_BLOCKED):
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="GRAPHQL_AUTHORIZATION_WEAKNESS", target=redact_url(url),
+                    parameter="query", method="POST", strategy="graphql_authz_differential_v1",
+                    outcome=VerificationOutcome.BLOCKED, request_count=req_count, reason=low_out.reason,
+                )
+            if not low_out.ok or low_out.response is None or not response_is_analyzable(low_out.response):
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="GRAPHQL_AUTHORIZATION_WEAKNESS", target=redact_url(url),
+                    parameter="query", method="POST", strategy="graphql_authz_differential_v1",
+                    outcome=VerificationOutcome.INCONCLUSIVE, request_count=req_count, reason=low_out.reason,
+                )
+
+            if low_out.response.status_code == 200 and expected_private_marker in low_out.response.body:
+                leaked_rounds += 1
+            else:
+                return VerificationReport(
+                    candidate_fingerprint=cfp, finding_fingerprint=fp,
+                    finding_type="GRAPHQL_AUTHORIZATION_WEAKNESS", target=redact_url(url),
+                    parameter="query", method="POST", strategy="graphql_authz_differential_v1",
+                    outcome=VerificationOutcome.REJECTED, request_count=req_count, rounds_completed=rnd,
+                    reason="GraphQL resolver denied unauthorized caller access to private marker",
+                )
+
+        return VerificationReport(
+            candidate_fingerprint=cfp, finding_fingerprint=fp,
+            finding_type="GRAPHQL_AUTHORIZATION_WEAKNESS", target=redact_url(url),
+            parameter="query", method="POST", strategy="graphql_authz_differential_v1",
+            outcome=VerificationOutcome.VERIFIED, is_deterministic_proof=True,
+            proof_sha256=_sha256_text(f"gql_authz:{url}:{query}"),
+            request_count=req_count, rounds_completed=leaked_rounds,
+            reason=f"VERIFIED GraphQL authorization bypass across {leaked_rounds} interleaved rounds",
+            cwe_id="CWE-862", severity="HIGH",
+            remediation="Enforce server-side object and field authorization inside every GraphQL resolver.",
+        )
