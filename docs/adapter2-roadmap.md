@@ -1,6 +1,6 @@
 # Adapter 2 Development Roadmap
 
-**Last Updated:** 2026-12-25  
+**Last Updated:** 2026-12-26  
 **Guiding Principle:** Build foundations before autonomy. Every phase ships on its own feature branch, keeps protected Core/Scope/RequestEngine invariants intact, leaves all prior regressions green, and keeps **Adapter 3** (scheduling, regression, monitoring SDK, alerts) strictly outside Adapter 2.
 
 ---
@@ -23,7 +23,11 @@
 - **Phase 10** — Scope Authorization Policy, Encrypted Session Vault & Multi-Role Authz Matrix — merged via PR #9 (`49d0612`, `343` tests).
 - **Phase 11** — Generalized Independent Verifier, Extended Chromium XSS, API/Logic/Lab Verifiers, WAF Comparative & Exposure Assessors — merged via PR #10 (`d3963be`, `345` tests).
 - **Phase 12** — Deterministic Retest Engine & Optional Adapter 1 Source-Hint Bridge — merged via PR #11 (`0f58c28`, `347` tests).
-- **Phase 13** — Unified CLI, `main.py` Fix, SARIF 2.1.0 Export, Isolated Docker Lab Manifests & Level 3 Benchmarks — implemented on `phase13/cli-sarif-lab-benchmarks`.
+- **Phase 13** — Unified CLI, `main.py` Fix, SARIF 2.1.0 Export, Isolated Docker Lab Manifests & Level 3 Benchmarks — merged via PR #12 (`cdd51d3`, `350` tests).
+- **Phase 14** — Host Environment Audit, Docker Compose Two-Network Isolation Repair & Lab Scope/E2E Scripts — merged via PR #13 (`7fb1e4b`, `350` baseline + `2` manifest tests). Actual Docker Desktop/WSL2 execution on Windows host is blocked pending admin elevation and reboot (`docs/phase14-environment-audit.md`).
+- **Phase 15** — Canonical Vulnerability Taxonomy, `OPEN_REDIRECT`, `GRAPHQL_AUTHORIZATION_WEAKNESS`, Loopback-Gated `PATH_TRAVERSAL` & Coverage Matrix — merged via PR #14 (`4374c47`, `354` tests).
+- **Phase 16** — First-Class Safe Loopback `COMMAND_INJECTION` Verification Chain (`CWE-78`) — merged via PR #15 (`b701b78`, `355` tests).
+- **Phase 17** — Unified 24-Tool CLI Pipeline Runner, Planner Expansion & Real Retest Runner Wiring — implemented & verified on `phase17/end-to-end-orchestration-and-retest` (PR #16, `357` tests).
 
 - **Workstreams:** A (Asset Intelligence) + B (Exploration Ledger) + Prompt-Injection Envelope.
 - **Modules:** `adapters/adapter2/data_envelope.py`, `assets.py`, `ledger.py`, `session.py`, additive integration in `orchestrator.py` and `reporting/reporter.py`, additive `/app/portal` local fixture.

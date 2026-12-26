@@ -74,6 +74,8 @@ class AutonomousPlanner:
         model_router: Optional[ModelRouter] = None,
         max_intents_per_cycle: int = 12,
         seed_parameter_values: Optional[Dict[str, str]] = None,
+        enable_lab_fixtures: bool = False,
+        check_exposures: bool = False,
     ) -> None:
         self.inventory = inventory
         self.ledger = ledger
@@ -85,6 +87,8 @@ class AutonomousPlanner:
         self.model_router = model_router
         self.max_intents_per_cycle = max(1, int(max_intents_per_cycle))
         self.seed_parameter_values = dict(seed_parameter_values or {})
+        self.enable_lab_fixtures = bool(enable_lab_fixtures)
+        self.check_exposures = bool(check_exposures)
         self._queued_frontier: Set[Tuple[str, Tuple[str, ...], str, str]] = set()
         # Hydrate existing frontier from ledger to survive restarts cleanly.
         for node in self.ledger.nodes(LedgerNodeKind.INTENT):
@@ -152,7 +156,62 @@ class AutonomousPlanner:
                         )
                     )
 
-        # 2. Safe SQLi & XSS screening for authorized GET query parameters.
+        # 1b. Exposure, headers, CORS, and GraphQL checks on authorized endpoints.
+        if self.check_exposures and self.tool_registry.get("exposure.assess") is not None:
+            origin_ep = self.inventory.authorized_assets(AssetType.ENDPOINT)
+            if origin_ep:
+                first_ep = origin_ep[0]
+                origin_url = f"{first_ep.scheme}://{first_ep.host}" + (f":{first_ep.port}" if first_ep.port not in (80, 443) else "")
+                key = ("exposure.assess", (first_ep.asset_id,), "", "anonymous")
+                if key not in self._queued_frontier:
+                    drafts.append(
+                        PlannedIntentDraft(
+                            title="Check exposed artifacts & synthetic canaries",
+                            rationale="Inspect authorized origin for exposed docs/debug/backup/canary files",
+                            capability="exposure.assess",
+                            asset_ids=(first_ep.asset_id,),
+                            budget_cost_estimate=2,
+                            tool_input={"url": origin_url},
+                        )
+                    )
+
+        for ep in auth_endpoints:
+            url = self._asset_url(ep.asset_id)
+            if not url:
+                continue
+            path_l = (ep.path or "").lower()
+            if self.tool_registry.get("headers.assess") is not None and (ep.method or "GET").upper() == "GET":
+                if ("headers.assess", (ep.asset_id,), "", "anonymous") not in self._queued_frontier:
+                    drafts.append(PlannedIntentDraft(
+                        title=f"Check defensive headers at {ep.path or '/'}",
+                        rationale="Verify CSP and X-Content-Type-Options headers",
+                        capability="headers.assess",
+                        asset_ids=(ep.asset_id,),
+                        budget_cost_estimate=1,
+                        tool_input={"url": url},
+                    ))
+            if self.tool_registry.get("graphql.introspection") is not None and "graphql" in path_l:
+                if ("graphql.introspection", (ep.asset_id,), "", "anonymous") not in self._queued_frontier:
+                    drafts.append(PlannedIntentDraft(
+                        title=f"Check GraphQL introspection at {ep.path}",
+                        rationale="Discovered GraphQL endpoint",
+                        capability="graphql.introspection",
+                        asset_ids=(ep.asset_id,),
+                        budget_cost_estimate=2,
+                        tool_input={"url": url},
+                    ))
+            if self.tool_registry.get("cors.assess") is not None and ("/cors" in path_l or path_l.startswith("/api/")):
+                if ("cors.assess", (ep.asset_id,), "", "anonymous") not in self._queued_frontier:
+                    drafts.append(PlannedIntentDraft(
+                        title=f"Check CORS policy at {ep.path}",
+                        rationale="Check credentialed origin reflection",
+                        capability="cors.assess",
+                        asset_ids=(ep.asset_id,),
+                        budget_cost_estimate=2,
+                        tool_input={"url": url},
+                    ))
+
+        # 2. Safe SQLi, XSS, Open Redirect & lab CMDi screening for authorized GET query parameters.
         for param in auth_params:
             if (param.method or "GET").upper() != "GET":
                 continue
@@ -161,6 +220,7 @@ class AutonomousPlanner:
             url = self._asset_url(param.asset_id)
             if not url or not param.parameter_name:
                 continue
+            pname_l = param.parameter_name.lower()
             if self.tool_registry.get("sqli.assess") is not None and not self._terminal_hypothesis(
                 (param.asset_id,), param.parameter_name, "SQL_INJECTION"
             ):
@@ -188,6 +248,38 @@ class AutonomousPlanner:
                         parameter=param.parameter_name,
                         budget_cost_estimate=2,
                         tool_input={"url": url, "parameter": param.parameter_name},
+                    )
+                )
+            if self.tool_registry.get("open_redirect.assess") is not None and any(
+                k in pname_l for k in ("next", "redirect", "return", "url")
+            ):
+                drafts.append(
+                    PlannedIntentDraft(
+                        title=f"Open redirect check on {param.path}?{param.parameter_name}",
+                        rationale="Redirect-like query parameter discovered",
+                        capability="open_redirect.assess",
+                        asset_ids=(param.asset_id,),
+                        parameter=param.parameter_name,
+                        budget_cost_estimate=3,
+                        tool_input={"url": url, "parameter": param.parameter_name},
+                    )
+                )
+            if (
+                self.enable_lab_fixtures
+                and self.tool_registry.get("cmdi.assess") is not None
+                and not self._terminal_hypothesis((param.asset_id,), param.parameter_name, "COMMAND_INJECTION")
+                and any(k in pname_l for k in ("cmd", "host", "ping", "exec"))
+            ):
+                orig_val = self.seed_parameter_values.get(param.parameter_name, "127.0.0.1")
+                drafts.append(
+                    PlannedIntentDraft(
+                        title=f"Safe lab CMDi canary on {param.path}?{param.parameter_name}",
+                        rationale="Authorized loopback lab fixture check with split-nonce printf canary",
+                        capability="cmdi.assess",
+                        asset_ids=(param.asset_id,),
+                        parameter=param.parameter_name,
+                        budget_cost_estimate=3,
+                        tool_input={"url": url, "parameter": param.parameter_name, "original_value": orig_val},
                     )
                 )
         return drafts

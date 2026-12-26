@@ -176,3 +176,157 @@ class RetestEngine:
             reopened_count=reopened_cnt,
             uncertain_count=uncertain_cnt,
         )
+
+
+def build_default_retest_runners(
+    request_engine: Any,
+    scope_engine: Any,
+    *,
+    budget_manager: Any,
+    scan_id: str,
+    enable_lab_fixtures: bool = False,
+    seed_parameter_values: Optional[Dict[str, str]] = None,
+) -> Dict[str, RetestRunner]:
+    """Build real deterministic RetestRunner callbacks for all supported families."""
+    from .api_security import APISecurityAdapter
+    from .app_logic import AppLogicAdapter
+    from .cmd_verification import CommandInjectionVerifier
+    from .exposure_assessor import ExposureAssessor
+    from .fixture_verifiers import FixtureGatedVerifiers
+    from .framework import DetectionCandidate
+    from .models import TestOutcome
+    from .sqli_verification import SQLiVerificationOutcome, SQLiVerifier
+    from .verification import VerificationOutcome, VerificationReport
+    from .xss import XSSDetector
+    from .xss_contexts import ExtendedXSSVerifier
+    from .xss_verification import XSSVerificationOutcome, XSSVerifier
+
+    seeds = dict(seed_parameter_values or {})
+    api = APISecurityAdapter(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id)
+    logic = AppLogicAdapter(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id)
+    exposure = ExposureAssessor(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id)
+    ext_xss = ExtendedXSSVerifier(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id)
+    fixtures = FixtureGatedVerifiers(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id, allow_lab_fixtures=enable_lab_fixtures)
+    cmdi_v = CommandInjectionVerifier(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id, allow_lab_cmdi=enable_lab_fixtures)
+    sqli_v = SQLiVerifier(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id)
+    xss_det = XSSDetector(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id)
+    xss_v = XSSVerifier(request_engine, scope_engine, budget_manager=budget_manager, scan_id=scan_id)
+
+    async def _retest_sqli(f: Finding) -> VerificationReport:
+        orig = seeds.get(f.parameter, "1")
+        cand = DetectionCandidate("SQL_INJECTION", f.target, f.parameter, f.method or "GET", "boolean-differential-retest", f.confidence, (), "retest", "boolean")
+        rep = await sqli_v.verify(cand, orig)
+        out = {
+            SQLiVerificationOutcome.VERIFIED: VerificationOutcome.VERIFIED,
+            SQLiVerificationOutcome.NOT_CONFIRMED: VerificationOutcome.REJECTED,
+        }.get(rep.outcome, VerificationOutcome.INCONCLUSIVE)
+        return VerificationReport(
+            candidate_fingerprint=rep.candidate_fingerprint or f.fingerprint or f.id,
+            finding_fingerprint=f.fingerprint or rep.finding_fingerprint,
+            finding_type="SQL_INJECTION", target=f.target, parameter=f.parameter,
+            method=f.method or "GET", strategy=rep.strategy, outcome=out,
+            is_deterministic_proof=(out == VerificationOutcome.VERIFIED),
+            proof_sha256=rep.finding_fingerprint if out == VerificationOutcome.VERIFIED else None,
+            request_count=rep.request_count, rounds_completed=rep.completed_repetitions,
+            reason=rep.reason, cwe_id="CWE-89", severity=f.severity.value,
+        )
+
+    async def _retest_xss(f: Finding) -> VerificationReport:
+        scan_res = await xss_det.scan_parameter_safe(f.target, f.parameter)
+        if not scan_res.candidates:
+            reason = scan_res.reason or "xss retest screen"
+            if "the inert marker was not reflected" in reason:
+                out = VerificationOutcome.REJECTED
+            elif scan_res.coverage_outcome == TestOutcome.BLOCKED:
+                out = VerificationOutcome.BLOCKED
+            elif scan_res.coverage_outcome == TestOutcome.ERROR:
+                out = VerificationOutcome.ERROR
+            else:
+                out = VerificationOutcome.INCONCLUSIVE
+            return VerificationReport(
+                candidate_fingerprint=f.fingerprint or f.id,
+                finding_fingerprint=f.fingerprint or f.id,
+                finding_type="XSS",
+                target=f.target,
+                parameter=f.parameter,
+                method=f.method or "GET",
+                strategy="reflected_html_body_script_v1",
+                outcome=out,
+                is_deterministic_proof=False,
+                proof_sha256=None,
+                request_count=1,
+                rounds_completed=1 if out == VerificationOutcome.REJECTED else 0,
+                reason=reason,
+                cwe_id="CWE-79",
+                severity=f.severity.value,
+            )
+        rep = await xss_v.verify(scan_res.candidates[0])
+        if rep.outcome == XSSVerificationOutcome.VERIFIED:
+            out = VerificationOutcome.VERIFIED
+        elif rep.outcome == XSSVerificationOutcome.NOT_VERIFIED and rep.browser_started and rep.request_telemetry_complete:
+            out = VerificationOutcome.REJECTED
+        elif rep.outcome == XSSVerificationOutcome.BLOCKED:
+            out = VerificationOutcome.BLOCKED
+        elif rep.outcome == XSSVerificationOutcome.ERROR:
+            out = VerificationOutcome.ERROR
+        else:
+            out = VerificationOutcome.INCONCLUSIVE
+        return VerificationReport(
+            candidate_fingerprint=rep.candidate_fingerprint or f.fingerprint or f.id,
+            finding_fingerprint=f.fingerprint or rep.finding_fingerprint,
+            finding_type="XSS", target=f.target, parameter=f.parameter,
+            method=f.method or "GET", strategy=rep.strategy, outcome=out,
+            is_deterministic_proof=(out == VerificationOutcome.VERIFIED),
+            proof_sha256=rep.proof_token_sha256,
+            request_count=1 + rep.request_count,
+            rounds_completed=1 if out in (VerificationOutcome.VERIFIED, VerificationOutcome.REJECTED) else 0,
+            reason=rep.reason, cwe_id="CWE-79", severity=f.severity.value,
+        )
+
+    async def _retest_cmdi(f: Finding) -> VerificationReport:
+        loc = "QUERY" if (f.method or "GET").upper() == "GET" else "FORM"
+        orig = seeds.get(f.parameter, "127.0.0.1")
+        cand = DetectionCandidate("COMMAND_INJECTION", f.target, f.parameter, f.method or "GET", "split-nonce-printf-semicolon-v1", f.confidence, (), "retest", "2-round")
+        return (await cmdi_v.verify(cand, orig, parameter_location=loc)).to_verification_report()
+
+    async def _retest_exposure(f: Finding) -> VerificationReport:
+        from urllib.parse import urlsplit
+        parts = urlsplit(f.target)
+        base = f"{parts.scheme}://{parts.netloc}"
+        reps = await exposure.assess_paths(base, paths=[(parts.path or "/", f.type, f.severity.value)])
+        rep = reps[0]
+        if rep.finding_fingerprint != f.fingerprint:
+            return rep.model_copy(update={"finding_fingerprint": f.fingerprint or rep.finding_fingerprint})
+        return rep
+
+    async def _retest_ext_xss(f: Finding) -> VerificationReport:
+        return await ext_xss.verify_reflected_or_dom(
+            context_kind=f.type, target_url=f.target, parameter=f.parameter,
+            candidate_fp=f.fingerprint or f.id,
+        )
+
+    return {
+        "SQL_INJECTION": _retest_sqli,
+        "XSS": _retest_xss,
+        "DOM_XSS": _retest_ext_xss,
+        "XSS_REFLECTED_ATTRIBUTE": _retest_ext_xss,
+        "XSS_REFLECTED_JS_STRING": _retest_ext_xss,
+        "COMMAND_INJECTION": _retest_cmdi,
+        "OPEN_REDIRECT": lambda f: logic.verify_open_redirect(f.target, f.parameter),
+        "CORS_MISCONFIGURATION": lambda f: logic.verify_cors(f.target),
+        "CSRF_MISSING_PROTECTION": lambda f: logic.verify_csrf(f.target),
+        "SECURITY_MISCONFIGURATION": lambda f: logic.verify_security_misconfiguration(f.target),
+        "GRAPHQL_INTROSPECTION_EXPOSED": lambda f: api.verify_graphql_introspection(f.target),
+        "EXCESSIVE_DATA_EXPOSURE": lambda f: api.verify_excessive_data_exposure(f.target),
+        "MISSING_RATE_LIMITING": lambda f: api.verify_missing_rate_limit(f.target),
+        "WEBSOCKET_ORIGIN_MISCONFIGURATION": lambda f: logic.verify_websocket_origin(f.target),
+        "EXPOSED_API_DOCUMENTATION": _retest_exposure,
+        "EXPOSED_CONFIG_FILE": _retest_exposure,
+        "EXPOSED_DEBUG_INFO": _retest_exposure,
+        "EXPOSED_BACKUP_ARTIFACT": _retest_exposure,
+        "EXPOSED_REPO_REFERENCE": _retest_exposure,
+        "EXPOSED_SYNTHETIC_CREDENTIAL": _retest_exposure,
+        "SSRF": lambda f: fixtures.verify_ssrf_lab_fixture(f.target, f.parameter),
+        "LOCAL_FILE_INCLUSION": lambda f: fixtures.verify_lfi_lab_fixture(f.target, f.parameter, sentinel_filename="sentinel_test.txt", sentinel_token=seeds.get(f.parameter, "AILOOK_LFI")),
+        "PATH_TRAVERSAL": lambda f: fixtures.verify_path_traversal_lab_fixture(f.target, f.parameter, sentinel_token=seeds.get(f.parameter, "AILOOK_TRAV")),
+    }
