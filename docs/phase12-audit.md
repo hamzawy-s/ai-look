@@ -1,6 +1,7 @@
 # Phase 12 Audit — Deterministic Retest Engine & Adapter 1 Source-Hint Bridge
 
-**Status: IMPLEMENTED AND VERIFIED (Branch `phase12/retest-and-source-hints`).**
+**Status: IMPLEMENTED AND VERIFIED (Branch `phase12/retest-and-source-hints`).**  
+Validation: `2 passed in 0.94s` focused; **`347 passed in 94.01s`** full regression (`0` failed, `0` skipped, `0` warnings). Protected files unchanged vs `f938c9d`.
 
 ---
 
@@ -19,4 +20,5 @@
 
 - Base `main` (Phase 11 merged): `d3963be615e9d1f399b2b6cbdc9ce80b11553016` (PR #10).
 - Branch: `phase12/retest-and-source-hints`.
-- Pull Request: pending creation/recording before merge.
+- Implementation Commit: `5ab9540`
+- Pull Request: https://github.com/hamzawy-s/ai-look/pull/11
