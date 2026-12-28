@@ -174,7 +174,7 @@ export function ReportsHistoryPage({ refreshTick }: { refreshTick: number }) {
             </select>
           </label>
           <span className="text-[var(--text-muted)]">
-            A chosen preset updates the backend runtime preference; live LLM calls are not wired in this build.
+            A chosen preset updates the backend runtime preference; hybrid RAG + CWE citation filter run on every report, with deterministic EN/AR fallback when no LLM is ready.
           </span>
           {uniqueProjects.map((pid) => (
             <button

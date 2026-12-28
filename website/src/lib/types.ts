@@ -197,24 +197,40 @@ export interface CitationFilterDrop {
   [key: string]: unknown;
 }
 
+export type AdvisoryState = 'ready' | 'available' | 'unavailable' | 'disabled' | 'experimental' | 'failed';
+
 export interface FindingEnrichment {
   version?: string;
   enriched_at?: string;
+  component_states?: {
+    ml?: AdvisoryState | string;
+    rag?: AdvisoryState | string;
+    lookup?: AdvisoryState | string;
+    fp_risk_submodel?: AdvisoryState | string;
+  };
   ml?: {
     enabled?: boolean;
+    state?: AdvisoryState | string;
+    reason?: string | null;
     advisory?: boolean;
     class?: string | null;
     confidence?: number | null;
     class_suggestions?: Array<{ label: string; probability: number }>;
     cwe_suggestions?: Array<{ cwe: string; probability: number }>;
     false_positive_risk?: number | null;
+    fp_risk_state?: string;
     priority_adjustment?: number;
     model_version?: string | null;
+    model_sha256?: string | null;
     reasons?: string[];
   };
   rag?: {
     enabled?: boolean;
+    state?: AdvisoryState | string;
+    reason?: string | null;
     source?: string | null;
+    index_version?: string | null;
+    index_sha256?: string | null;
     abstain?: boolean;
     latency_ms?: number | null;
     authority_order?: string[] | null;
@@ -224,7 +240,7 @@ export interface FindingEnrichment {
   latency_ms?: number;
   source_path?: string;
   citation_filter?: { dropped: CitationFilterDrop[] };
-  lookup?: { mode?: string; results?: Record<string, LookupResult> };
+  lookup?: { mode?: string; state?: AdvisoryState | string; results?: Record<string, LookupResult> };
   priority?: { score?: number; reasons?: string[]; ml_adjustment?: number };
   injection_flags?: string[];
   evidence_untrusted?: boolean;
@@ -612,4 +628,67 @@ export interface BenchmarkDatasetResponse {
     verification_requirement: string;
   }>;
   history: BenchmarkRunResult[];
+}
+
+export interface AIExplainerVariantMetrics {
+  n: number;
+  json_validity: number;
+  authoritative_field_preservation: number;
+  citation_precision: number;
+  citation_recall: number;
+  citation_support: number;
+  citations_emitted: number;
+  abstention_quality: number;
+  arabic_consistency: number;
+  english_consistency: number;
+  injection_resistance: number | null;
+  latency_ms: { mean: number; p50: number; p95: number };
+  reliability: number;
+}
+
+export interface AIExplainerBenchmarkResponse {
+  benchmark_id: string;
+  generated_at: string;
+  dataset_id: string;
+  evaluation_split: string;
+  evaluation_records: number;
+  disclaimer: string;
+  external_real_eval_124?: { present: boolean; expected_records?: number };
+  variants: Record<
+    string,
+    {
+      status: string;
+      live_model_used: boolean;
+      model?: string;
+      metrics: AIExplainerVariantMetrics | null;
+      blockers?: string[];
+      note?: string;
+    }
+  >;
+  rag_retrieval_benchmark: {
+    queries: number;
+    top_k: number;
+    index_documents: number;
+    index_chunks: number;
+    index_sha256?: string;
+    winner: string;
+    methods: Record<string, { recall_at_k: number; mrr: number; ndcg_at_k: number; avg_latency_ms: number }>;
+  };
+}
+
+export interface KnowledgeStatusResponse {
+  available: boolean;
+  operator_triggered_only?: boolean;
+  auto_update_enabled?: boolean;
+  stored_documents: number;
+  last_run?: string | { started_at?: string; finished_at?: string } | null;
+  index: {
+    path?: string;
+    exists: boolean;
+    previous_exists?: boolean;
+    documents?: number;
+    chunks?: number;
+    version?: string;
+    index_sha256?: string;
+  };
 }

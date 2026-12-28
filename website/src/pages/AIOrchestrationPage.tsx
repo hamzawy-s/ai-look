@@ -336,7 +336,7 @@ export function AIOrchestrationPage() {
             Advisory AI Stack Status — ML Triage · RAG · Knowledge · LLM
           </h2>
           <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-            Read-only status · non-scanning product build
+            Live backend status · operator-triggered updates only
           </span>
         </div>
         {stack ? (
@@ -344,7 +344,7 @@ export function AIOrchestrationPage() {
             <div className="rounded-lg border border-[rgba(167,139,250,0.3)] bg-[var(--accent-violet-soft)] p-3 text-xs">
               <div className="font-semibold text-[var(--text-primary)]">Classical ML Triage</div>
               <div className="mt-1 text-[var(--text-secondary)]">
-                {stack.enrichment.ml_enabled ? 'Loaded' : 'Unavailable (not integrated)'}
+                {stack.enrichment.ml_enabled ? 'Ready (loaded)' : 'Unavailable (artifact missing)'}
                 {stack.enrichment.model?.version ? ` · ${stack.enrichment.model.version}` : ''}
               </div>
               <div className="font-mono-num mt-1 text-[10px] text-[var(--text-muted)]">
@@ -355,18 +355,18 @@ export function AIOrchestrationPage() {
             <div className="rounded-lg border border-[rgba(167,139,250,0.3)] bg-[var(--accent-violet-soft)] p-3 text-xs">
               <div className="font-semibold text-[var(--text-primary)]">Hybrid RAG</div>
               <div className="mt-1 text-[var(--text-secondary)]">
-                {stack.enrichment.rag_enabled ? 'Enabled' : 'Unavailable (not integrated)'}
+                {stack.enrichment.rag_enabled ? 'Ready' : 'Unavailable'}
                 {stack.enrichment.rag_source ? ` · ${stack.enrichment.rag_source}` : ''}
               </div>
               <div className="font-mono-num mt-1 text-[10px] text-[var(--text-muted)]">
-                lookup preference: {stack.enrichment.lookup_mode || 'cache'}
+                lookup mode: {stack.enrichment.lookup_mode || 'cache'}
               </div>
             </div>
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3 text-xs">
               <div className="font-semibold text-[var(--text-primary)]">Knowledge Updater</div>
               <div className="mt-1 text-[var(--text-secondary)]">
                 {stack.knowledge.available === false
-                  ? 'Unavailable (not integrated)'
+                  ? 'Unavailable'
                   : `${stack.knowledge.stored_documents ?? 0} stored docs · index ${
                       stack.knowledge.index?.exists ? 'published' : 'seed only'
                     }`}
@@ -379,6 +379,31 @@ export function AIOrchestrationPage() {
                     stack.knowledge.last_run?.started_at ||
                     'never'}
               </div>
+              <button
+                type="button"
+                disabled={busyId === 'rollback'}
+                onClick={async () => {
+                  setBusyId('rollback');
+                  setError(null);
+                  setNotice(null);
+                  try {
+                    const rb = await api.knowledgeRollback();
+                    setNotice(
+                      rb.rolled_back
+                        ? 'RAG index rolled back to validated previous snapshot.'
+                        : `Rollback skipped: ${rb.reason || 'no previous index'}.`,
+                    );
+                    await load();
+                  } catch (err) {
+                    setError(err instanceof ApiError ? err.message : 'Rollback failed.');
+                  } finally {
+                    setBusyId(null);
+                  }
+                }}
+                className="mt-2 rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+              >
+                Rollback Index
+              </button>
             </div>
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3 text-xs">
               <div className="font-semibold text-[var(--text-primary)]">Report LLM Profiles (Opt-In)</div>

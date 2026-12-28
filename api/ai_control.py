@@ -1,20 +1,19 @@
-"""AI Control Center: honest runtime presets and component states for AI Look.
+"""AI Control Center: dynamic, honest runtime presets and component states.
 
-A preset updates the backend's active runtime reporting/lookup configuration
-state (``fastest``, ``balanced``, ``highest_accuracy``). Presets NEVER enable
+Presets update the backend's active runtime reporting/lookup configuration
+(``fastest``, ``balanced``, ``highest_accuracy``). Presets NEVER enable
 multi-agent orchestration or the independent critic, and never fabricate
-readiness for components that are not integrated or configured in this build.
+readiness for missing model artifacts, endpoints, or API keys.
 
-Note: In this non-scanning product/platform integration build, ML triage,
-hybrid RAG, authoritative CVE/CWE/KEV/EPSS/OSV lookup, knowledge updater, and
-live report LLM execution remain unintegrated/unavailable and are reported as
-such. Deterministic verification remains the sole authority for security
-decisions.
+Deterministic verification remains the sole authority for security decisions.
 """
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from ai_intelligence.serving import adapter_readiness, serving_status
 
 PRESET_IDS = ("fastest", "balanced", "highest_accuracy")
 DEFAULT_PRESET = "fastest"
@@ -29,12 +28,12 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "report": {"use_llm": False, "llm_profile": None, "chain": ["deterministic"]},
         "batch_size": 8,
         "summary": (
-            "Deterministic bilingual EN/AR template report, cache-only lookup "
-            "preference, no LLM calls, and no outbound network egress."
+            "Deterministic bilingual EN/AR template report with hybrid RAG CWE-filtered "
+            "citations, cache-only authoritative lookup, no LLM calls, and no outbound egress."
         ),
         "warnings": [
-            "No LLM explanation: report text uses the deterministic template.",
-            "Advisory ML/RAG/lookup pipeline is not integrated in this primary build.",
+            "No LLM explanation: report text uses the deterministic EN/AR template.",
+            "Classical ML triage runs only when a validated models/ml_triage.json artifact is present locally.",
         ],
     },
     "balanced": {
@@ -44,12 +43,12 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "report": {"use_llm": True, "llm_profile": None, "chain": list(_CHAIN)},
         "batch_size": 8,
         "summary": (
-            "Target single-LLM explainer chain QLoRA (batch=8 serving hint) -> "
-            "Groq -> deterministic fallback, with cache-only lookup preference."
+            "Opt-in single-LLM explainer chain QLoRA (batch=8 serving hint) -> "
+            "Groq -> deterministic fallback, plus hybrid RAG and cache-only lookup."
         ),
         "warnings": [
-            "QLoRA adapter weights/endpoint are not configured; skipped with an explicit reason.",
-            "Live report LLM wiring is not integrated in this primary build; reports fall back to deterministic templates.",
+            "QLoRA adapter weights are excluded from Git; skipped unless AI_LOOK_QLORA_BASE_URL serves the model.",
+            "Unavailable providers fall back cleanly to the deterministic EN/AR template with explicit provenance.",
             "Batch=8 is a serving-side latency hint with no accuracy effect.",
         ],
     },
@@ -60,12 +59,12 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "report": {"use_llm": True, "llm_profile": None, "chain": list(_CHAIN)},
         "batch_size": 8,
         "summary": (
-            "Target single-LLM explainer chain plus live network authoritative "
+            "Opt-in single-LLM explainer chain plus hybrid RAG and live network authoritative "
             "lookup preference (CVE/CWE/KEV/EPSS/OSV) for explicit finding IDs only."
         ),
         "warnings": [
-            "Authoritative lookup service is not integrated in this primary build; no outbound lookup occurs.",
-            "Live report LLM wiring and QLoRA serving are unavailable here; reports fall back to deterministic templates.",
+            "Network lookup activates only for explicit authoritative IDs on findings during report generation.",
+            "QLoRA serving and Groq remain optional and fall back to deterministic templates if unconfigured.",
             "Batch=8 does not change accuracy (measured identical quality vs single-item in source experiments). It is a latency knob, not an accuracy knob.",
         ],
     },
@@ -107,33 +106,10 @@ def _component(
     }
 
 
-def serving_snapshot(preset: str) -> Dict[str, Any]:
-    """Secret-free serving chain metadata reflecting actual primary-build status."""
+def serving_snapshot(preset: str, *, probe: bool = False) -> Dict[str, Any]:
+    """Secret-free serving chain snapshot derived from live ai_intelligence.serving."""
     cfg = preset_config(preset)
-    qlora_url_set = bool((os.environ.get("AI_LOOK_QLORA_BASE_URL") or "").strip())
-    groq_key_set = bool((os.environ.get("GROQ_API_KEY") or "").strip())
-    return {
-        "chain": list(_CHAIN),
-        "qlora": {
-            "provider": "qlora-qwen25-1.5b",
-            "ready": False,
-            "adapter_present": False,
-            "endpoint_configured": qlora_url_set,
-            "reason": "endpoint_not_wired_in_primary" if qlora_url_set else "not_configured",
-        },
-        "groq": {
-            "provider": "groq-qwen",
-            "model": "qwen/qwen3.8-27b",
-            "api_key_present": groq_key_set,
-            "wired_for_reports": False,
-            "reason": "live_report_llm_not_integrated" if groq_key_set else "api_key_missing",
-        },
-        "batch_size": cfg["batch_size"],
-        "deterministic_fallback": True,
-        "production_claim": (
-            "deterministic template only; no QLoRA adapter or live report LLM wired in primary build"
-        ),
-    }
+    return serving_status(os.environ, probe=probe, batch_size=cfg["batch_size"])
 
 
 def build_components(
@@ -142,12 +118,77 @@ def build_components(
     registered_providers: int,
     enabled_providers: int,
     license_present: bool,
+    enrichment_status: Optional[Dict[str, Any]] = None,
+    knowledge_status: Optional[Dict[str, Any]] = None,
+    serving_info: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Build honest AI Control Center component rows without exposing secrets."""
     cfg = preset_config(preset)
-    qlora_url_set = bool((os.environ.get("AI_LOOK_QLORA_BASE_URL") or "").strip())
-    groq_key_set = bool((os.environ.get("GROQ_API_KEY") or "").strip())
     use_llm = bool(cfg["report"]["use_llm"])
+    serving = serving_info or serving_snapshot(preset, probe=False)
+    qlora = serving.get("qlora") or {}
+    groq = serving.get("groq") or {}
+
+    qlora_configured = bool(qlora.get("endpoint_configured"))
+    qlora_ready = bool(qlora.get("ready"))
+    qlora_reason = str(qlora.get("reason") or "not_configured")
+    groq_key_set = bool(groq.get("api_key_present"))
+    any_llm_ready = qlora_ready or groq_key_set or enabled_providers > 0
+
+    enrich = enrichment_status or {}
+    ml_meta = enrich.get("model") or {}
+    ml_state_raw = str(ml_meta.get("state") or "unavailable")
+    if ml_state_raw == "ready":
+        ml_row = _component(
+            "ml_triage",
+            "Classical ML triage (advisory)",
+            "optional",
+            True,
+            f"ready:{ml_meta.get('version') or 'loaded'}",
+            "Stdlib JSON TF-IDF+linear advisory triage loaded locally. "
+            "Classifies finding-text descriptions only; never alters authoritative fields.",
+            evidence="Advisory only; bounded priority adjustment [-5, +5]; confirmed findings never demoted.",
+        )
+    elif ml_state_raw == "failed":
+        ml_row = _component(
+            "ml_triage",
+            "Classical ML triage (advisory)",
+            "unavailable",
+            False,
+            f"failed:{ml_meta.get('error') or ml_meta.get('reason') or 'load_error'}",
+            "A local models/ml_triage.json artifact was found but failed validation.",
+            ["Replace models/ml_triage.json with a valid schema_version=1 artifact."],
+        )
+    else:
+        ml_row = _component(
+            "ml_triage",
+            "Classical ML triage (advisory)",
+            "unavailable",
+            False,
+            "unavailable:model_artifact_missing",
+            "Stdlib MLTriage runtime is integrated, but no local models/ml_triage.json artifact is installed "
+            "(external training artifacts are excluded from Git pending licensing/attribution review).",
+            [
+                "Review licensing/attribution (pwn-scenarios CC-BY-4.0, NVD notice, OffsecCyber underlying sources).",
+                "Place a validated schema_version=1 artifact at models/ml_triage.json (gitignored).",
+            ],
+            evidence="Source finding-text corpus metrics (n=19,342, NOT detection accuracy): acc 0.807 / macro-F1 0.713.",
+        )
+
+    rag_idx = enrich.get("rag_index") or {}
+    rag_enabled = bool(enrich.get("rag_enabled", True))
+    rag_source = str(rag_idx.get("source") or enrich.get("rag_source") or "seed_documents")
+    rag_docs = rag_idx.get("documents", 20)
+    rag_chunks = rag_idx.get("chunks", 20)
+
+    k_info = knowledge_status or {}
+    k_stored = int(k_info.get("stored_documents") or 0)
+    k_last = k_info.get("last_run")
+    k_last_label = (
+        k_last.get("finished_at") or k_last.get("started_at")
+        if isinstance(k_last, dict)
+        else ("never" if not k_last else str(k_last))
+    )
 
     return [
         _component(
@@ -186,95 +227,95 @@ def build_components(
             "default",
             True,
             "ready",
-            "Always-available EN/AR technical and executive report generator plus "
-            "JSON, CSV, SARIF 2.1.0, and HTML exporters.",
+            "Always-available EN/AR technical and executive report generator with fail-closed "
+            "CWE citation filtering plus JSON, CSV, SARIF 2.1.0, and HTML exporters.",
         ),
-        _component(
-            "ml_triage",
-            "Classical ML triage (advisory)",
-            "unavailable",
-            False,
-            "not_integrated",
-            "Not integrated in this non-scanning product build. Source TF-IDF+SGD artifact "
-            "classifies known finding-text descriptions only (not general vulnerability detection).",
-            [
-                "Complete separately authorized AI/core integration review.",
-                "Resolve licensing/attribution review (pwn-scenarios CC-BY-4.0, NVD notice, OffsecCyber sources).",
-            ],
-            evidence="Source finding-text corpus metrics (n=19,342): acc 0.807 / macro-F1 0.713; cross-source macro-F1 0.369-0.433.",
-        ),
+        ml_row,
         _component(
             "rag",
             "Hybrid RAG citation retrieval",
-            "unavailable",
-            False,
-            "not_integrated",
-            "Hybrid BM25 + TF-IDF + RRF retrieval index is not yet integrated in the primary repository.",
-            ["Complete separately authorized advisory AI layer integration and index packaging."],
+            "default" if rag_enabled else "unavailable",
+            rag_enabled,
+            "ready" if rag_enabled else "failed",
+            f"BM25 + TF-IDF + RRF + rerank index active ({rag_source}: {rag_docs} docs, {rag_chunks} chunks). "
+            "All retrieved chunks are tagged untrusted and filtered by explicit CWE metadata.",
+            evidence="See docs/ai-explainer-benchmark.md for measured 28-query seed retrieval metrics.",
         ),
         _component(
             "authoritative_lookup",
             "Authoritative lookup (CVE/CWE/KEV/EPSS/OSV)",
-            "unavailable",
-            False,
-            "not_integrated",
-            f"Active preset lookup preference is '{cfg['lookup_mode']}', "
-            "but the lookup client is not integrated in this primary build (zero outbound calls).",
-            ["Integrate cache-first KnowledgeService behind explicit operator policy."],
+            "default",
+            True,
+            f"ready:{cfg['lookup_mode']}",
+            f"Cache-first KnowledgeService active with mode='{cfg['lookup_mode']}'. "
+            "Cache-only offline under Fastest/Balanced; explicit-ID network preference under Highest accuracy.",
+            evidence="Records carry source_url, fetched_at, cache_status, license, and authoritative=true provenance.",
         ),
         _component(
             "knowledge_updater",
-            "Knowledge updater",
-            "unavailable",
-            False,
-            "not_integrated",
-            "Incremental feed updater with atomic publish/rollback is not integrated in this build.",
-            ["Complete knowledge-layer integration and decide CLI-only vs UI-triggered policy."],
+            "Knowledge updater (operator-triggered)",
+            "optional",
+            True,
+            "ready:operator_triggered",
+            f"Incremental feed updater with quarantine, validation, atomic publish, and rollback "
+            f"({k_stored} stored docs, last run: {k_last_label}). Zero silent background updates.",
+            ["Trigger dry-run or live update explicitly via POST /api/v1/ai/knowledge/update."],
         ),
         _component(
             "qlora",
-            "QLoRA explainer (Qwen2.5-1.5B adapter)",
-            "unavailable",
-            False,
-            "not_ready:endpoint_not_wired_in_primary" if qlora_url_set else "not_ready:not_configured",
-            "Adapter weights are not stored in this repository and no serving endpoint is wired here.",
+            "QLoRA explainer (Qwen2.5-1.5B-Instruct adapter)",
+            "optional" if qlora_configured else "unavailable",
+            bool(use_llm and qlora_ready),
+            "ready" if qlora_ready else f"not_ready:{qlora_reason}",
+            "Reproducible QLoRA pipeline integrated (ai_intelligence/qlora_pipeline.py). "
+            "Adapter weights are excluded from Git and require an OpenAI-compatible serving endpoint.",
             [
-                "Deploy the adapter behind an OpenAI-compatible GPU endpoint (e.g., vLLM --enable-lora).",
-                "Wire llm_serving.py in an authorized AI-layer integration phase and set AI_LOOK_QLORA_BASE_URL.",
+                "Install optional requirements-qlora.txt on a CUDA host with Qwen/Qwen2.5-1.5B-Instruct.",
+                "Serve the verified adapter behind an OpenAI-compatible API (e.g., vLLM --enable-lora).",
+                "Set AI_LOOK_QLORA_BASE_URL (without embedded credentials) in the backend environment.",
             ],
-            evidence="Source private heldout n=124 (contract compliance, NOT detection): QLoRA+RAG auth 0.976, single p50 20.07s, batch=8 p50 3.90s/item.",
+            evidence="Historical source private heldout n=124 (contract compliance, NOT detection): QLoRA+RAG auth 0.976, batch=8 p50 3.90s/item.",
         ),
         _component(
             "groq",
             "Groq explainer (interactive fallback)",
             "optional" if groq_key_set else "unavailable",
-            False,
-            "env_key_present_unwired" if groq_key_set else "not_ready:api_key_missing",
+            bool(use_llm and groq_key_set),
             (
-                "GROQ_API_KEY detected in backend environment (value never exposed), "
-                "but live report LLM invocation is not wired in this build."
+                "ready:opt_in_active" if use_llm else "available:disabled_by_fastest_preset"
+            ) if groq_key_set else "not_ready:api_key_missing",
+            (
+                "GROQ_API_KEY detected in backend environment (value never exposed); "
+                "wired into ExplainerChain and validated report generation."
                 if groq_key_set
-                else "No GROQ_API_KEY in backend environment and live report LLM invocation is not wired in this build."
+                else "No GROQ_API_KEY in backend environment. Wired into ExplainerChain; skipped cleanly when absent."
             ),
             [
                 "Set GROQ_API_KEY in backend environment only (never in the browser).",
-                "Complete separately authorized report-LLM integration with strict validator fallback.",
+                "Switch preset to Balanced or Highest accuracy to opt in.",
             ],
-            evidence="Groq quality on the source n=124 heldout remains unmeasured.",
+            evidence="Groq quality on the heldout remains unmeasured without live credentials.",
         ),
         _component(
             "single_llm",
             "Single-LLM report explainer chain",
             "optional",
-            False,
-            "deterministic_fallback_only" if use_llm else "disabled_by_preset",
+            bool(use_llm and any_llm_ready),
             (
-                "Selected preset prefers the single-LLM chain, but this primary build executes "
-                "only the deterministic fallback template and records skipped attempts honestly."
-                if use_llm
-                else "Disabled under the Fastest preset (deterministic template only)."
+                "disabled_by_preset"
+                if not use_llm
+                else ("ready" if any_llm_ready else "deterministic_fallback_only")
             ),
-            ["Switch preset to Balanced or Highest accuracy once report-LLM integration is approved."],
+            (
+                "Disabled under the Fastest preset (deterministic EN/AR template + RAG only)."
+                if not use_llm
+                else (
+                    "Opt-in chain active with validated structured output, CWE citation filter, and fallback."
+                    if any_llm_ready
+                    else "Selected preset prefers single-LLM chain, but no QLoRA endpoint, Groq key, or tested Vault provider is ready; deterministic fallback executes honestly."
+                )
+            ),
+            ["Switch preset to Balanced or Highest accuracy and configure QLoRA, Groq, or a tested Vault provider."],
         ),
         _component(
             "multi_agent",
@@ -292,9 +333,9 @@ def build_components(
             "experimental",
             False,
             "disabled",
-            "Experimental; presets never enable it. Source structural axis repair exists, but live calibration aborted on HTTP 429.",
-            ["Complete live critic calibration (old vs repaired vs rules/single) when quota permits."],
-            evidence="Pre-repair live multi+critic 1/6; calibration n=20 stopped at HTTP 429 before measuring repaired critic.",
+            "Experimental; presets never enable it. Live calibration aborted on HTTP 429 in source experiments.",
+            ["Complete live critic calibration when quota permits."],
+            evidence="Pre-repair live multi+critic 1/6; calibration n=20 stopped at HTTP 429.",
         ),
         _component(
             "fp_model_new",

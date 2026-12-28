@@ -143,3 +143,18 @@ class GenerateReportRequest(_StrictModel):
     use_llm: Optional[bool] = None
     llm_profile: Optional[str] = Field(default=None, max_length=60)
     preset: Optional[Literal["fastest", "balanced", "highest_accuracy"]] = None
+
+
+class RagSearchRequest(_StrictModel):
+    query: str = Field(min_length=1, max_length=2000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    method: Literal["bm25", "tfidf", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
+
+
+class KnowledgeUpdateRequest(_StrictModel):
+    sources: List[Literal["nvd", "kev", "epss", "osv", "cwe"]] = Field(
+        default_factory=lambda: ["cwe", "kev"]
+    )
+    limit_per_source: int = Field(default=25, ge=1, le=200)
+    offline: bool = False
+    dry_run: bool = True

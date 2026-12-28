@@ -1,12 +1,13 @@
-# AI Look — Product Status & Non-Scanning Integration Log
+# AI Look — Product Status & AI Intelligence Integration Log
 
-**Branch:** `integration/quality-governance`  
-**Prior Integration Commit:** `c71003e755fa633f9d57de62f8790f61e3f41520` (`integration/product-platform-ui`)  
+**Branch:** `integration/ai-finetuning`  
+**Prior Quality-Governance Commit:** `2d2b065d30d502f9e48bd37c48d19420e111b093` (`integration/quality-governance`)  
+**Prior UI Integration Commit:** `c71003e755fa633f9d57de62f8790f61e3f41520` (`integration/product-platform-ui`)  
 **Primary Baseline:** `ea9aee4` (`hamzawy-s/ai-look` `main`)  
 **Source Reference Reviewed:** `e6928b9` (`Bodaxxt/ai-look` `main`, read-only)  
 **Last Updated:** 2026-12-28
 
-> **Metric Honesty Notice:** Neither the scripted `ailook-eval-v1` reference harness nor the source repository's finding-text classification metrics (`merged-corpus-tfidf-classical-v2`) measure general vulnerability detection accuracy. Deterministic verification remains the sole authority for `status`, `severity`, `cwe_id`, `cvss_score`, and `fingerprint`.
+> **Metric Honesty Notice:** Neither the scripted `ailook-eval-v1` reference harness, the synthetic contract-explainer benchmark ([`docs/ai-explainer-benchmark.md`](ai-explainer-benchmark.md)), nor the source repository's finding-text classification metrics measure general vulnerability detection accuracy. Deterministic verification remains the sole authority for `status`, `severity`, `cwe_id`, `cvss_score`, and `fingerprint`.
 
 ---
 
@@ -14,79 +15,52 @@
 
 | Component | Category | Status | Notes / Evidence |
 |---|---|---|---|
-| **Core Engine (`core_engine.py`)** | Core | **Implemented · Protected** | Unmodified baseline (`ea9aee4`). Requires separate engineering authorization for changes. |
-| **Adapter 1 — SAST (`adapters/adapter1/sast.py`)** | Adapter 1 | **Unavailable (Stub on `main`)** | `NotImplementedError` stub. Source Python AST implementation in `Bodaxxt/ai-look` (`e6928b9`) is excluded; requires separate authorization. |
-| **Adapter 1 — SCA (`adapters/adapter1/deps.py`)** | Adapter 1 | **Unavailable (Stub on `main`)** | `NotImplementedError` stub. Source offline manifest scanner imports Python 3.11+ `tomllib` (needs `tomli` fallback on Python 3.10.11). |
-| **Adapter 1 — Sandbox (`adapters/adapter1/sandbox.py`)** | Adapter 1 | **Planned (Stub)** | `NotImplementedError` stub in both repositories. |
-| **Adapter 2 — Scanners & Verifiers (Phases 0–25)** | Adapter 2 | **Implemented · Protected** | Unmodified primary architecture (`ScopeAuthorizationPolicy`, `RequestEngine`, `ToolRegistry`, `MissionController`, `ApplicationStateGraph`, `AuthzIntelligenceVerifier`, etc.). Not executed in non-scanning CI. |
-| **Adapter 3 — Scheduler, Regression, Monitoring SDK & Event Bus** | Adapter 3 | **Planned (Stubs)** | `ScanScheduler`, `RegressionAdapter`, `monitoring.js`, and unused `EventBus` are byte-identical starters in both repositories. |
-| **Shared AI Provider Manager & Encrypted Vault (`adapters/shared/ai/`)** | AI Layer | **Implemented · Tested** | Encrypt-then-MAC `EncryptedSecretStore`, 10 presets, 4 protocols, mandatory connection test gate. |
-| **Multi-Agent Orchestration & Independent Critic** | AI Layer | **Experimental · Disabled** | Never enabled by AI Control Center presets. Source live calibration aborted on HTTP 429 before evaluating repaired critic. |
-| **Classical ML Triage (advisory)** | AI Layer | **Unavailable (Not Integrated)** | Excluded from this non-scanning build. Source artifact classifies finding-text descriptions (`acc 0.807 / macro-F1 0.713` on merged corpus; cross-source macro-F1 `0.369–0.433`). |
-| **New Evidence-Twin FP-Risk Model** | AI Layer | **Disabled (Not Shipped)** | Rejected in source evaluation (`AUC 0.657`, `P@20 0.25` vs confidence-only `1.00`). |
-| **Hybrid RAG & Authoritative Lookup (CVE/CWE/KEV/EPSS/OSV)** | AI Layer | **Unavailable (Not Integrated)** | Not integrated in primary build; zero outbound lookup calls made. |
-| **Knowledge Updater** | AI Layer | **Unavailable (Not Integrated)** | Not integrated in primary build. |
-| **QLoRA Explainer Serving (`qlora-qwen25-1.5b`)** | AI Layer | **Unavailable** | Adapter weights are private/outside Git; no GPU endpoint deployed or wired. |
-| **Groq Report Explainer (`groq-qwen`)** | AI Layer | **Optional · Unwired** | Env var presence checked without exposing values; live report LLM invocation not wired in this build. |
-| **FastAPI Loopback Backend (`api/`)** | Web Platform | **Implemented · Tested** | Preserves `SecurityMiddleware`, CSRF/Origin/Host/CSP guards, SSE, plus AI Control Center, preset, enrichment status, bilingual deterministic report (explicit `use_llm`/`llm_profile` overrides fixed), and HTML export routes. |
-| **React 19 Obsidian Telemetry Console (`website/`)** | Web Platform | **Implemented · Tested** | Preserves 9-page layout and design tokens; adds AI Control Center presets & honesty table, `EnrichmentPanel`, bilingual EN/AR (RTL) report & provenance UI, HTML export link, benchmark disclosure card, and graceful handling of partial/failed optional JSON payloads. |
-| **Deterministic EN/AR Report & HTML Exporter** | Reporting | **Implemented · Tested** | `reporting/report_presentation.py` and `Reporter.export_html()` (escaped untrusted fields, zero LLM/network calls). |
-| **Phase 25 `ailook-eval-v1` Reference Harness** | Evaluation | **Implemented · Tested (Scripted)** | Verifies metric formulas, denominators, and `MODE_E_EXTERNAL_PLATFORM = UNAVAILABLE`; **not** live AI or general detection accuracy. |
-| **Unified ML/RAG/LLM Fixture Benchmark** | Evaluation | **Unavailable** | Shown honestly as `UNAVAILABLE` in Benchmark Center pending advisory AI integration. |
-| **GitHub Actions CI (`.github/workflows/quality-gate.yml`)** | CI / Governance | **Implemented (Non-Scanning)** | Two independent jobs: Python 3.10 API/contract/config/link checks and Node 22 `npm ci` + `tsc` + Vitest + Vite build. Zero-skip enforcement; no scanners or Docker execution. |
-| **Docker Lab (`lab/docker-compose.yml`)** | Lab Infra | **Implemented (Unmodified)** | Two-network loopback-isolated lab preserved untouched; excluded from CI and not probed. |
+| **Core Engine (`core_engine.py`)** | Core | **Implemented · Protected** | Unmodified baseline (`ea9aee4`). |
+| **Adapter 1 — SAST / SCA / Sandbox** | Adapter 1 | **Unavailable (Stubs on `main`)** | Unmodified protected stubs; requires separate authorization. |
+| **Adapter 2 — Scanners & Verifiers (Phases 0–25)** | Adapter 2 | **Implemented · Protected** | Unmodified primary architecture. Excluded from non-scanning CI. |
+| **Adapter 3 — Scheduler, Regression, Monitoring SDK & Event Bus** | Adapter 3 | **Planned (Stubs)** | Unmodified stubs. |
+| **Shared AI Provider Manager & Encrypted Vault (`adapters/shared/ai/`)** | AI Layer | **Implemented · Tested** | Unmodified Encrypt-then-MAC store, connection-test gate; bridged by `ai_intelligence/bridge.py`. |
+| **Dataset Engineering & QLoRA Pipeline (`ai_intelligence/dataset.py`, `qlora_pipeline.py`)** | AI Layer | **Implemented · Tested (Training Blocked Locally)** | 300-example synthetic pool + group-disjoint 3-way split (`200/100/40`), schema/Arabic/PII checks, [`qlora-dataset-manifest.json`](qlora-dataset-manifest.json), pure-stdlib `.safetensors` verifier, and preflight checker. Live training blocked on missing ML packages & uncached `Qwen/Qwen2.5-1.5B-Instruct`. |
+| **QLoRA Adapter Weights (`f0158ade…`, 73.9 MB)** | AI Layer | **Unavailable (Not in Git / Local)** | Historical v4 adapter excluded from both repos; never fabricated. |
+| **Hybrid RAG (`ai_intelligence/rag.py`)** | AI Layer | **Implemented · Tested · Ready** | BM25 + TF-IDF + RRF + rerank, 20 MITRE-attributed seed docs, index SHA-256 versioning, bounded query cache, EN+AR tokenizer. |
+| **Authoritative Knowledge Engine (`ai_intelligence/knowledge.py`)** | AI Layer | **Implemented · Tested · Ready** | Cache-first NVD/CWE/KEV/EPSS/OSV client with TTL, rate limiting, `trust_env=False`, and freshness stats. Defaults to offline cache-only under `fastest`/`balanced`. |
+| **Knowledge Updater (`ai_intelligence/knowledge_update.py`)** | AI Layer | **Implemented · Tested · Optional** | Operator-triggered ONLY (`dry_run=True` default in API); quarantine, validation gate, atomic publish, and rollback. Zero background auto-updates. |
+| **Classical ML Triage (`ai_intelligence/ml_triage.py`)** | AI Layer | **Runtime Ready · Artifact Unavailable** | Stdlib JSON runtime verified with synthetic test artifacts (`ready`/`failed`/`unavailable`); production `models/ml_triage.json` excluded from Git pending licensing review. |
+| **AI Enrichment (`ai_intelligence/enrichment.py`)** | AI Layer | **Implemented · Tested · Ready** | Live backend `GET /api/v1/findings/{id}/enrichment` with 6-state reporting (`ready`/`available`/`unavailable`/`disabled`/`experimental`/`failed`) and CWE citation filter preview. |
+| **Model Serving & Explainer Chain (`ai_intelligence/serving.py`, `providers.py`, `bridge.py`)** | AI Layer | **Implemented · Tested · Optional** | Preserves `AI_LOOK_QLORA_BASE_URL`, health vs readiness, `CircuitBreaker`, `X-Request-ID` tracing, URL-credential rejection & scrubbing, and `ManagerBackedLLM` vault bridge. Disabled by default. |
+| **Structured Report Pipeline (`ai_intelligence/report_engine.py`)** | Reporting | **Implemented · Tested · Ready** | EN/AR templates + validated LLM output + fail-closed CWE citation filter + explicit `use_llm`/`llm_profile` override precedence (`2d2b065`) + HTML export escaping. |
+| **Multi-Agent Orchestration & Independent Critic** | AI Layer | **Experimental · Disabled** | Never enabled by presets. |
+| **New Evidence-Twin FP-Risk Model** | AI Layer | **Disabled (Not Shipped)** | Rejected in source experiments (`AUC 0.657`, `P@20 0.25` vs confidence-only `1.00`). |
+| **FastAPI Loopback Backend (`api/`)** | Web Platform | **Implemented · Tested** | Preserves CSRF/Origin/Host/CSP guards; adds `/ai/serving/health`, `/ai/knowledge/{status,update,rollback}`, `/ai/rag/search`, and `/benchmarks/ai-explainer`. |
+| **React 19 Obsidian Telemetry Console (`website/`)** | Web Platform | **Implemented · Tested** | Updates `EnrichmentPanel` (6-state pills), `AIOrchestrationPage` (live stack + Rollback Index button), `ReportsHistoryPage`, and `BenchmarkCenterPage` (11-metric contract + RAG panel). |
+| **GitHub Actions CI (`.github/workflows/quality-gate.yml`)** | CI / Governance | **Implemented (Non-Scanning)** | Python 3.10 + Node 22 jobs including `ai_intelligence` and `tests/test_ai_intelligence_layer.py` with strict zero-skip enforcement. |
+| **Docker Lab (`lab/docker-compose.yml`)** | Lab Infra | **Implemented (Unmodified)** | Preserved untouched; excluded from CI and never probed. |
 | **Project `LICENSE` / `NOTICE` / SBOM** | Governance | **Planned (Pending Team Decision)** | No `LICENSE` file in repository root; reported honestly in AI Control Center. |
 
 ---
 
-## 2. CI Workflow Behavior (`.github/workflows/quality-gate.yml`)
-
-- **Triggers:** `push` (`main`, `integration/**`, `feature/**`), `pull_request` (`main`), and `workflow_dispatch`.
-- **Permissions:** Read-only (`contents: read`) with `cancel-in-progress: true` concurrency.
-- **Job 1 — `python-quality` (`ubuntu-latest`, Python `3.10`):** Installs existing `requirements.txt`, `requirements-dev.txt`, and `requirements-api.txt`; runs `py_compile` and import checks on `api.*`, `reporting.*`, and non-scanning test modules; validates `config.yaml` via stdlib (no `pyyaml`) and relative Markdown links; executes `tests/test_web_platform_api.py` and `tests/test_product_platform_contracts.py` with JUnit XML verification failing on any `failure`, `error`, `zero tests`, or **`skipped > 0`**.
-- **Job 2 — `frontend-quality` (`ubuntu-latest`, Node.js `22`, `website/`):** Runs `npm ci`, `npx tsc --noEmit`, `vitest run` with JSON report verification failing on any `failure`, `zero tests`, **`numPendingTests > 0`**, or **`numTodoTests > 0`**, and `npm run build` asserting non-empty `dist/index.html`.
-- **Explicit Exclusions:** No security scanners, vulnerability probes, browser E2E exploits, or Docker lab requests run in CI.
-
-## 3. Exact Local Quality Gate Commands
+## 2. Exact Local Verification Commands
 
 ```powershell
-# Python 3.10.11 compile, imports, and non-scanning contract tests
-.\.venv\Scripts\python.exe -m py_compile api/ai_control.py api/app.py api/schemas.py api/security.py api/server.py api/service.py reporting/reporter.py reporting/report_presentation.py reporting/sarif.py tests/test_web_platform_api.py tests/test_product_platform_contracts.py
-.\.venv\Scripts\python.exe -c "import api.ai_control, api.app, api.schemas, api.security, api.server, api.service, reporting.reporter, reporting.report_presentation, reporting.sarif; print('PYTHON_IMPORTS_OK')"
-.\.venv\Scripts\python.exe -m pytest tests/test_web_platform_api.py tests/test_product_platform_contracts.py -v -ra --tb=short
+# Dataset export, preflight & 11-metric benchmark
+.\.venv\Scripts\python.exe -m ai_intelligence.qlora_pipeline --export-dataset --preflight
+.\.venv\Scripts\python.exe -m ai_intelligence.benchmark --write-docs
 
-# Frontend TypeScript, Vitest, and production build
+# Python 3.10.11 compile, imports & zero-skip pytest gate
+.\.venv\Scripts\python.exe -m pytest tests/test_web_platform_api.py tests/test_product_platform_contracts.py tests/test_ai_intelligence_layer.py -v -ra --tb=short
+
+# Frontend TypeScript, Vitest & production build
 Set-Location "D:\AI Look\website"
 npx tsc --noEmit
 npx vitest run
 npm run build
 ```
 
-## 4. Known Environment Limitations
+## 3. Remaining Blockers
 
-- `pyyaml` is absent from target `.venv` and `requirements*.txt`; `config.yaml` validation uses pure stdlib parsing.
-- FastAPI emits one upstream deprecation warning (`opentelemetry._logs`).
-- Runtime AI presets (`_ai_preset`) are stored in process memory and reset to `fastest` on server restart.
-- Local Windows hosts running background pollers on `127.0.0.1:11434` can experience ephemeral IPv4 `TIME_WAIT` port exhaustion during full-suite loopback runs (mitigated for tests by `tests/conftest.py`).
-- Full GitHub Actions execution requires pushing to GitHub, which is intentionally deferred pending team review.
+- **Training / Adapter Weights (Environment + Artifact):** Local `.venv` lacks `torch`, `transformers`, `peft`, `accelerate`, `bitsandbytes`, `trl`, and `safetensors`; `Qwen/Qwen2.5-1.5B-Instruct` is not cached locally (existing `Qwen2.5-7B-Instruct` cache is never substituted); historical v4 adapter (`73.9 MB`) and `heldout_real.jsonl` (`n=124`) are absent.
+- **External Services:** `GROQ_API_KEY` and `AI_LOOK_QLORA_BASE_URL` are unset; vLLM is not supported natively on Windows.
+- **Licensing & Governance:** No root `LICENSE`/`NOTICE`/SBOM; `models/ml_triage.json` excluded from Git pending `OffsecCyber` underlying-source review.
+- **Separate Authorization Required:** Adapter 1 SAST/SCA, Adapter 2 modifications, Adapter 3 implementation, and `core_engine.py`.
 
-## 5. Components Requiring Separate Engineering Authorization
-
-- Protected files: `core_engine.py`, `adapters/adapter1/*`, `adapters/adapter2/*`, `adapters/adapter3/*`, `adapters/shared/*`, `notification/*`, `api/security.py`, `api/server.py`, `main.py`, `config.yaml`, `lab/*`, `requirements*.txt`, and `website/package*.json`.
-- Adapter 1 SAST/SCA integration (including Python 3.10 `tomli` compatibility and reconciling unmerged Semgrep/upload branches).
-- Advisory ML triage, hybrid RAG, authoritative lookup, knowledge updater, and live report LLM serving integration.
-- Repository `LICENSE`, `NOTICE`, ownership/CLA, and SBOM generation.
-
----
-
-## 6. Change Log
-
-### `integration/quality-governance` (on top of `c71003e`)
-- **Fixed Defect D1 (`reporting/report_presentation.py`, `api/service.py`):** `POST /api/v1/reports/generate` now honors explicit `use_llm` and `llm_profile` overrides when `preset` is omitted (recording honest skipped attempts for unavailable providers) while keeping explicit `preset` precedence intact.
-- **Fixed Defect D2 (`website/src/pages/AIOrchestrationPage.tsx`, `ReportsHistoryPage.tsx`, `EnrichmentPanel.tsx`):** Added runtime shape validators (`isValidAIStack`, `isValidControlCenter`) and defensive array fallbacks so partial/malformed optional endpoint payloads degrade gracefully instead of throwing render errors.
-- **Added `.github/workflows/quality-gate.yml`:** Automated non-scanning Python 3.10 + Node 22 CI quality gate with strict zero-skip enforcement.
-- **Expanded regression tests (`tests/test_product_platform_contracts.py`, `website/src/__tests__/ai-control-center.test.tsx`):** Added tests for D1 overrides, secret non-leakage across AI endpoints, full HTML escaping (including `title`/`cwe_id`/`parameter`), CI workflow contract, Arabic RTL / LTR provenance directions, and graceful degradation on partial/failed optional JSON.
-- **Updated documentation:** `docs/product-status.md`, [docs/web-platform-architecture.md](web-platform-architecture.md), and [README.md](../README.md).
-
-### `integration/product-platform-ui` (`c71003e`, on top of `ea9aee4`)
-- Added `api/ai_control.py`, `reporting/report_presentation.py`, `Reporter.export_html()`, 5 non-scanning API routes, `EnrichmentPanel.tsx`, AI Control Center presets/status table, bilingual EN/AR report & provenance UI, HTML export link, benchmark disclosure card, initial contract tests, and docs reconciliation.
+See [`docs/qlora-serving.md`](qlora-serving.md), [`docs/ai-explainer-benchmark.md`](ai-explainer-benchmark.md), [`docs/web-platform-architecture.md`](web-platform-architecture.md), and [`README.md`](../README.md).

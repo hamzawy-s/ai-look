@@ -65,8 +65,16 @@ from adapters.shared.ai.orchestration import (
     ModelPerformanceRegistry,
     SpecialistAgentRole,
 )
+from ai_intelligence.bridge import (
+    generate_validated_report,
+    llm_status as ai_llm_status,
+    vault_provider_slots,
+)
+from ai_intelligence.enrichment import EnrichmentOptions, FindingEnricher
+from ai_intelligence.knowledge_update import KnowledgeUpdater
+from ai_intelligence.providers import resolve_profile
+from ai_intelligence.serving import serving_status
 from core_engine import DatabaseManager, FindingsPipeline
-from reporting.report_presentation import generate_deterministic_report
 from reporting.reporter import Reporter
 
 from .ai_control import (
@@ -81,7 +89,9 @@ from .schemas import (
     CreateMissionRequest,
     GenerateReportRequest,
     IngestHarRequest,
+    KnowledgeUpdateRequest,
     MissionTransitionRequest,
+    RagSearchRequest,
     RegisterProviderRequest,
     RetestRequest,
     RunAssessmentRequest,
@@ -1215,56 +1225,103 @@ class AILookApplicationService:
         }
 
     # ------------------------------------------------------- AI Control Center
-    def ai_stack_status(self) -> Dict[str, Any]:
-        """Return secret-free status of the advisory AI stack in this build."""
+    def _build_enricher(self, *, lookup_mode: Optional[str] = None) -> FindingEnricher:
         cfg = preset_config(self._ai_preset)
-        profiles: List[Dict[str, Any]] = []
+        mode = lookup_mode or cfg["lookup_mode"]
+        opts = EnrichmentOptions(
+            enabled=True,
+            use_ml=True,
+            use_rag=True,
+            lookup_mode=mode,
+            workspace_root=str(self.workspace_root),
+        )
+        return FindingEnricher(opts)
+
+    def _build_knowledge_updater(self) -> KnowledgeUpdater:
+        return KnowledgeUpdater(
+            index_path=self.workspace_root / "data" / "rag-index.json",
+            update_dir=self.workspace_root / "data" / "knowledge-updates",
+        )
+
+    def ai_stack_status(self) -> Dict[str, Any]:
+        """Return secret-free status of the integrated advisory AI stack."""
+        cfg = preset_config(self._ai_preset)
+        enricher = self._build_enricher()
+        enrich_status = enricher.status()
+        knowledge_stat = self._build_knowledge_updater().status()
+        llm_info = ai_llm_status(probe=False)
+        vault_profiles: List[Dict[str, Any]] = []
         if self._ai_connected:
             try:
                 for p in self._ai_manager.list_models():
-                    profiles.append({
+                    vault_profiles.append({
                         "name": p.model_id,
                         "model": p.model_identifier,
                         "enabled": bool(p.enabled),
                         "api_key_present": bool(p.secret_id),
+                        "purpose": "Vault-registered provider profile",
                     })
             except Exception:
-                profiles = []
+                vault_profiles = []
         return {
-            "enrichment": {
-                "enabled": False,
-                "ml_enabled": False,
-                "rag_enabled": False,
-                "rag_source": None,
-                "lookup_mode": cfg["lookup_mode"],
-                "authoritative_decision_maker": "deterministic_verification",
-                "ml_llm_advisory_only": True,
-                "model": {
-                    "available": False,
-                    "loaded": False,
-                    "version": None,
-                    "class_labels": 0,
-                    "cwe_labels": 0,
-                },
-            },
-            "knowledge": {
-                "available": False,
-                "stored_documents": 0,
-                "last_run": None,
-                "index": {"exists": False},
-                "reason": "knowledge_updater_not_integrated",
-            },
+            "enrichment": enrich_status,
+            "knowledge": knowledge_stat,
             "llm": {
-                "default_profile": "deterministic",
-                "llm_opt_in": True,
-                "deterministic_fallback": True,
-                "profiles": profiles,
-                "serving": serving_snapshot(self._ai_preset),
+                "default_profile": llm_info["default_profile"],
+                "llm_opt_in": llm_info["llm_opt_in"],
+                "deterministic_fallback": llm_info["deterministic_fallback"],
+                "validator": llm_info["validator"],
+                "profiles": llm_info["profiles"] + vault_profiles,
+                "serving": serving_snapshot(self._ai_preset, probe=False),
             },
         }
 
+    def ai_serving_health(self, *, probe: bool = False) -> Dict[str, Any]:
+        """Secret-free health/readiness check for the QLoRA/Groq serving chain."""
+        cfg = preset_config(self._ai_preset)
+        return serving_status(probe=probe, batch_size=cfg["batch_size"])
+
+    def ai_knowledge_status(self) -> Dict[str, Any]:
+        """Return operator-triggered knowledge updater and index status."""
+        return self._build_knowledge_updater().status()
+
+    def ai_knowledge_update(self, req: KnowledgeUpdateRequest) -> Dict[str, Any]:
+        """Run an explicit operator-triggered knowledge update (defaults to dry_run=True)."""
+        try:
+            res = self._build_knowledge_updater().update(
+                sources=req.sources,
+                limit_per_source=req.limit_per_source,
+                offline=req.offline,
+                dry_run=req.dry_run,
+            )
+            self._emit_event(
+                "knowledge_updated",
+                {"published": res.get("published"), "dry_run": req.dry_run, "sources": req.sources},
+            )
+            return res
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_KNOWLEDGE_REQUEST", str(exc))
+
+    def ai_knowledge_rollback(self) -> Dict[str, Any]:
+        """Roll back the RAG index to the validated previous snapshot."""
+        res = self._build_knowledge_updater().rollback()
+        if res.get("rolled_back"):
+            self._emit_event("knowledge_rolled_back", {"index": res.get("index")})
+        return res
+
+    def ai_rag_search(self, req: RagSearchRequest) -> Dict[str, Any]:
+        """Search the active hybrid RAG index without executing any scanning."""
+        enricher = self._build_enricher()
+        index = enricher.rag
+        if index is None:
+            raise ServiceError(503, "RAG_UNAVAILABLE", "Hybrid RAG index is unavailable.")
+        try:
+            return index.search(req.query, top_k=req.top_k, method=req.method)
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_RAG_QUERY", str(exc))
+
     def ai_control_center(self) -> Dict[str, Any]:
-        """Return active runtime preset and honest component readiness rows."""
+        """Return active runtime preset and honest live component readiness rows."""
         cfg = preset_config(self._ai_preset)
         registered = 0
         enabled = 0
@@ -1276,6 +1333,9 @@ class AILookApplicationService:
             except Exception:
                 registered = 0
                 enabled = 0
+        enrich_status = self._build_enricher().status()
+        knowledge_stat = self._build_knowledge_updater().status()
+        serving_info = serving_snapshot(self._ai_preset, probe=False)
         return {
             "active_preset": self._ai_preset,
             "presets": [preset_config(pid) for pid in PRESET_IDS],
@@ -1295,8 +1355,11 @@ class AILookApplicationService:
                 registered_providers=registered,
                 enabled_providers=enabled,
                 license_present=(self.workspace_root / "LICENSE").is_file(),
+                enrichment_status=enrich_status,
+                knowledge_status=knowledge_stat,
+                serving_info=serving_info,
             ),
-            "serving": serving_snapshot(self._ai_preset),
+            "serving": serving_info,
         }
 
     def apply_ai_preset(self, preset: str) -> Dict[str, Any]:
@@ -1312,7 +1375,7 @@ class AILookApplicationService:
         return self.ai_control_center()
 
     async def get_finding_enrichment(self, finding_id: str) -> Dict[str, Any]:
-        """Return persisted enrichment for a finding, or honest unavailable status."""
+        """Return persisted enrichment or compute live advisory ML/RAG/cache enrichment."""
         listing = await self.list_findings(include_artifacts=True)
         for item in listing["confirmed_findings"] + listing["unverified_candidates"]:
             if item.get("id") == finding_id or item.get("fingerprint") == finding_id:
@@ -1324,19 +1387,23 @@ class AILookApplicationService:
                         "ml_class": item.get("ml_class"),
                         "ml_confidence": item.get("ml_confidence"),
                         "source": "persisted",
+                        "reason": None,
                     }
+                # Cache-only lookup for interactive finding inspection (zero unexpected egress).
+                enricher = self._build_enricher(lookup_mode="cache")
+                enriched = enricher.enrich_dict(item)
                 return {
                     "finding_id": finding_id,
-                    "enrichment": None,
-                    "ml_class": item.get("ml_class"),
-                    "ml_confidence": item.get("ml_confidence"),
-                    "source": "unavailable",
-                    "reason": "advisory_enrichment_pipeline_not_integrated",
+                    "enrichment": enriched.get("enrichment"),
+                    "ml_class": enriched.get("ml_class"),
+                    "ml_confidence": enriched.get("ml_confidence"),
+                    "source": "live_inference",
+                    "reason": None,
                 }
         raise ServiceError(404, "FINDING_NOT_FOUND", f"Finding not found: {finding_id}")
 
     async def generate_project_report(self, req: GenerateReportRequest) -> Dict[str, Any]:
-        """Generate a bilingual deterministic report with honest serving provenance."""
+        """Generate a validated EN/AR report with RAG, lookup, and honest provenance."""
         preset_applied: Optional[str] = None
         if req.preset is not None:
             self.apply_ai_preset(req.preset)
@@ -1346,7 +1413,20 @@ class AILookApplicationService:
         else:
             use_llm_override = req.use_llm
             llm_profile_override = req.llm_profile
+
         cfg = preset_config(self._ai_preset)
+        effective_use_llm = (
+            bool((cfg.get("report") or {}).get("use_llm"))
+            if use_llm_override is None
+            else bool(use_llm_override)
+        )
+        explicit_profile = (llm_profile_override or "").strip() or None
+        if explicit_profile is not None and effective_use_llm:
+            try:
+                resolve_profile(explicit_profile)
+            except ValueError as exc:
+                raise ServiceError(400, "UNKNOWN_LLM_PROFILE", str(exc))
+
         db = DatabaseManager(self.db_path)
         await db.connect()
         try:
@@ -1356,27 +1436,91 @@ class AILookApplicationService:
             ]
         finally:
             await db.close()
-        result = generate_deterministic_report(
-            findings,
-            project_id=req.project_id,
-            language=req.language,
-            audience=req.audience,
-            preset=self._ai_preset,
-            preset_applied=preset_applied,
-            preset_cfg=cfg,
-            use_llm_override=use_llm_override,
-            llm_profile_override=llm_profile_override,
+
+        enricher = self._build_enricher(lookup_mode=cfg["lookup_mode"])
+        batch_size = int(cfg.get("batch_size") or 8)
+        lookup_mode = str(cfg.get("lookup_mode") or "cache")
+
+        loop = asyncio.get_running_loop()
+        extra_slots = (
+            vault_provider_slots(
+                self._ai_manager,
+                runner=lambda coro: asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=60),
+            )
+            if self._ai_connected and effective_use_llm and not explicit_profile
+            else None
         )
+
+        # Run in worker thread so sync httpx calls never block the FastAPI event loop.
+        def _run() -> Dict[str, Any]:
+            return generate_validated_report(
+                findings,
+                language=req.language,
+                audience=req.audience,
+                use_llm=effective_use_llm,
+                llm_profile=explicit_profile if effective_use_llm else None,
+                enricher=enricher,
+                batch_size=batch_size,
+                project_id=req.project_id,
+                probe_adapter=False,
+                extra_slots=extra_slots,
+            )
+
+        res = await asyncio.to_thread(_run)
+        if not effective_use_llm:
+            res["fallback_reason"] = None
+            if isinstance(res.get("provenance"), dict):
+                res["provenance"]["fallback_reason"] = None
+                res["provenance"]["attempts"] = []
+            chain = ["deterministic"]
+            effective_profile = None
+        elif explicit_profile is not None:
+            chain = [explicit_profile, "deterministic"]
+            effective_profile = explicit_profile
+        else:
+            chain = list((cfg.get("report") or {}).get("chain") or ["deterministic"])
+            if extra_slots:
+                for slot in extra_slots:
+                    if slot.name not in chain:
+                        chain.insert(-1, slot.name)
+            effective_profile = (cfg.get("report") or {}).get("llm_profile")
+
+        prov = res.get("provenance")
+        if isinstance(prov, dict):
+            prov.setdefault("preset", self._ai_preset)
+            prov.setdefault("lookup_mode", lookup_mode)
+            prov.setdefault("batch_size", batch_size)
+
+        res["preset"] = self._ai_preset
+        res["preset_applied"] = preset_applied
+        res["preset_config"] = {
+            "lookup_mode": lookup_mode,
+            "use_llm": effective_use_llm,
+            "llm_profile": effective_profile,
+            "chain": chain,
+            "batch_size": batch_size,
+        }
         self._emit_event(
             "report_generated",
             {
                 "project_id": req.project_id,
-                "llm_used": False,
+                "llm_used": bool(res.get("llm_used")),
                 "language": req.language,
                 "preset": self._ai_preset,
             },
         )
-        return result
+        return res
+
+    def get_ai_explainer_benchmark(self) -> Dict[str, Any]:
+        """Return the measured 11-metric AI explainer + Hybrid RAG benchmark."""
+        bench_path = self.workspace_root / "docs" / "ai-explainer-benchmark.json"
+        if bench_path.is_file():
+            try:
+                return json.loads(bench_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        from ai_intelligence.benchmark import run_unified_benchmark
+        return run_unified_benchmark(workspace_root=self.workspace_root, allow_live_network=False)
 
     async def register_provider(self, req: RegisterProviderRequest) -> Dict[str, Any]:
         async with self._ai_lock:

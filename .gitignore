@@ -40,3 +40,20 @@ website/node_modules/
 website/dist/
 .npm-cache/
 .tmp/
+
+# Local AI model artifacts, datasets, training logs, and RAG/knowledge caches
+data/knowledge-cache/
+data/knowledge-updates/
+data/rag-index.json*
+data/datasets/
+data/benchmarks/
+models/adapters/
+models/checkpoints/
+models/cache/
+models/*.json
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.bin
+training_log*.jsonl

@@ -1,4 +1,4 @@
-"""Non-scanning API, presentation, HTML export, and config contract tests.
+"""Non-scanning API, AI Intelligence, HTML export, and config contract tests.
 
 Zero scanners, zero vulnerability probes, and zero external or Docker lab HTTP
 requests are executed in this module.
@@ -105,19 +105,21 @@ async def test_ai_control_center_honest_states_and_no_secrets(client):
     assert comps["multi_agent"]["enabled"] is False
     assert comps["critic"]["state"] == "experimental"
     assert comps["critic"]["enabled"] is False
+    assert comps["rag"]["enabled"] is True
+    assert comps["rag"]["health"] == "ready"
+    assert comps["authoritative_lookup"]["enabled"] is True
+    assert comps["knowledge_updater"]["health"] == "ready:operator_triggered"
     assert comps["ml_triage"]["enabled"] is False
-    assert comps["ml_triage"]["health"] == "not_integrated"
-    assert comps["rag"]["enabled"] is False
+    assert comps["ml_triage"]["health"] == "unavailable:model_artifact_missing"
     assert comps["qlora"]["enabled"] is False
     assert comps["fp_model_new"]["enabled"] is False
     assert comps["fp_model_new"]["health"] == "not_shipped"
-    assert "api_key\"" not in r.text
+    assert 'api_key"' not in r.text
     assert "Bearer" not in r.text
 
 
 @pytest.mark.asyncio
 async def test_ai_preset_runtime_mutation_and_csrf(client):
-    # CSRF header required for state-changing call.
     unauth = await client.post("/api/v1/ai/preset", json={"preset": "balanced"})
     assert unauth.status_code == 403
 
@@ -141,17 +143,41 @@ async def test_ai_preset_runtime_mutation_and_csrf(client):
 
 
 @pytest.mark.asyncio
-async def test_ai_stack_and_finding_enrichment_honest_unavailable(client):
+async def test_ai_stack_live_enrichment_rag_and_knowledge_routes(client):
     r_stack = await client.get("/api/v1/ai/stack")
     assert r_stack.status_code == 200
     stack = r_stack.json()
-    assert stack["enrichment"]["enabled"] is False
+    assert stack["enrichment"]["enabled"] is True
     assert stack["enrichment"]["ml_enabled"] is False
-    assert stack["enrichment"]["rag_enabled"] is False
+    assert stack["enrichment"]["rag_enabled"] is True
     assert stack["enrichment"]["ml_llm_advisory_only"] is True
-    assert stack["knowledge"]["available"] is False
+    assert stack["enrichment"]["component_states"]["ml"] == "unavailable"
+    assert stack["enrichment"]["component_states"]["rag"] == "ready"
+    assert stack["knowledge"]["available"] is True
+    assert stack["knowledge"]["operator_triggered_only"] is True
+    assert stack["knowledge"]["auto_update_enabled"] is False
     assert stack["llm"]["deterministic_fallback"] is True
 
+    # Live hybrid RAG search route (CSRF protected)
+    r_rag_no_csrf = await client.post("/api/v1/ai/rag/search", json={"query": "SQL injection"})
+    assert r_rag_no_csrf.status_code == 403
+    r_rag = await client.post(
+        "/api/v1/ai/rag/search",
+        headers=CSRF,
+        json={"query": "CWE-693 security headers protection", "top_k": 3},
+    )
+    assert r_rag.status_code == 200
+    assert r_rag.json()["results"][0]["doc_id"] == "cwe-693-protection-mechanism"
+
+    # Knowledge status & safe rollback route
+    r_kstat = await client.get("/api/v1/ai/knowledge/status")
+    assert r_kstat.status_code == 200
+    assert r_kstat.json()["operator_triggered_only"] is True
+    r_rb = await client.post("/api/v1/ai/knowledge/rollback", headers=CSRF, json={})
+    assert r_rb.status_code == 200
+    assert r_rb.json()["rolled_back"] is False
+
+    # Missing finding -> 404; seeded finding -> live advisory enrichment with RAG citation
     r_missing = await client.get("/api/v1/findings/does-not-exist/enrichment")
     assert r_missing.status_code == 404
 
@@ -159,9 +185,18 @@ async def test_ai_stack_and_finding_enrichment_honest_unavailable(client):
     r_found = await client.get("/api/v1/findings/f-contract-1/enrichment")
     assert r_found.status_code == 200
     body = r_found.json()
-    assert body["source"] == "unavailable"
-    assert body["enrichment"] is None
-    assert body["reason"] == "advisory_enrichment_pipeline_not_integrated"
+    assert body["source"] == "live_inference"
+    assert body["enrichment"]["authoritative_fields_unchanged"] is True
+    assert body["enrichment"]["component_states"]["ml"] == "unavailable"
+    assert body["enrichment"]["component_states"]["rag"] == "ready"
+    assert body["enrichment"]["rag"]["citations"]
+
+    # Explainer benchmark endpoint
+    r_bench = await client.get("/api/v1/benchmarks/ai-explainer")
+    assert r_bench.status_code == 200
+    bdata = r_bench.json()
+    assert bdata["evaluation_records"] == 40
+    assert bdata["variants"]["E_deterministic_plus_rag"]["status"] == "measured_locally"
 
 
 @pytest.mark.asyncio
@@ -184,6 +219,7 @@ async def test_bilingual_report_generation_and_provenance(client):
     assert en["report"]["finding_summaries"][0]["status"] == "CONFIRMED"
     assert en["report"]["finding_summaries"][0]["severity"] == "MEDIUM"
     assert en["report"]["finding_summaries"][0]["cwe_id"] == "CWE-693"
+    assert "cwe-693-protection-mechanism#0" in en["report"]["finding_summaries"][0]["citations"]
 
     r_ar = await client.post(
         "/api/v1/reports/generate",
@@ -253,11 +289,10 @@ def test_config_yaml_valid_and_secret_free():
 
 
 @pytest.mark.asyncio
-async def test_report_generation_honors_explicit_use_llm_and_unavailable_profile(client):
+async def test_report_generation_honors_explicit_use_llm_and_unavailable_profile(client, monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     await _seed_finding(client.db_path, "proj-override", "http://127.0.0.1/item")
 
-    # Under default 'fastest', explicit use_llm=True + llm_profile must honestly
-    # record the skipped unavailable provider instead of silently claiming use_llm=False.
     r_explicit = await client.post(
         "/api/v1/reports/generate",
         headers=CSRF,
@@ -279,17 +314,11 @@ async def test_report_generation_honors_explicit_use_llm_and_unavailable_profile
     assert body["llm_profile"] == "groq-qwen"
     assert body["preset_config"]["use_llm"] is True
     assert body["preset_config"]["chain"] == ["groq-qwen", "deterministic"]
-    assert body["provenance"]["attempts"] == [
-        {
-            "provider": "groq-qwen",
-            "outcome": "skipped",
-            "reason": "live_report_llm_not_integrated",
-            "latency_ms": 0.0,
-        }
-    ]
-    assert body["fallback_reason"] == "groq-qwen:live_report_llm_not_integrated"
+    assert body["provenance"]["attempts"][0]["provider"] == "groq-qwen"
+    assert body["provenance"]["attempts"][0]["outcome"] == "skipped"
+    assert body["provenance"]["attempts"][0]["reason"] == "api_key_missing"
+    assert body["fallback_reason"] == "groq-qwen:api_key_missing"
 
-    # Under 'balanced', explicit use_llm=False disables LLM attempts.
     await client.post("/api/v1/ai/preset", json={"preset": "balanced"}, headers=CSRF)
     r_off = await client.post(
         "/api/v1/reports/generate",
@@ -305,7 +334,6 @@ async def test_report_generation_honors_explicit_use_llm_and_unavailable_profile
     assert off["provenance"]["attempts"] == []
     assert off["fallback_reason"] is None
 
-    # Explicit preset='fastest' overrides contradictory use_llm=True + llm_profile.
     r_preset = await client.post(
         "/api/v1/reports/generate",
         headers=CSRF,
@@ -345,7 +373,12 @@ async def test_secret_env_and_provider_keys_never_leak_in_ai_endpoints(client, m
     assert reg.status_code == 200
     assert vault_secret not in reg.text
 
-    for path in ("/api/v1/ai/control-center", "/api/v1/ai/stack", "/api/v1/ai/overview"):
+    for path in (
+        "/api/v1/ai/control-center",
+        "/api/v1/ai/stack",
+        "/api/v1/ai/overview",
+        "/api/v1/ai/serving/health",
+    ):
         resp = await client.get(path)
         assert resp.status_code == 200
         assert groq_secret not in resp.text
@@ -354,9 +387,10 @@ async def test_secret_env_and_provider_keys_never_leak_in_ai_endpoints(client, m
 
     cc = (await client.get("/api/v1/ai/control-center")).json()
     assert cc["serving"]["groq"]["api_key_present"] is True
-    assert cc["serving"]["groq"]["wired_for_reports"] is False
+    assert cc["serving"]["groq"]["wired_for_reports"] is True
+    assert cc["serving"]["qlora"]["reason"] == "invalid_base_url_credentials_embedded"
     comps = {c["id"]: c for c in cc["components"]}
-    assert comps["groq"]["enabled"] is False
+    assert comps["groq"]["enabled"] is False  # fastest preset keeps LLM off
     assert comps["qlora"]["enabled"] is False
 
 
@@ -407,6 +441,7 @@ def test_ci_quality_gate_workflow_contract():
     assert "npm run build" in text
     assert "tests/test_web_platform_api.py" in text
     assert "tests/test_product_platform_contracts.py" in text
+    assert "tests/test_ai_intelligence_layer.py" in text
     assert "skipped > 0" in text
     assert "numPendingTests > 0" in text
     assert "numTodoTests > 0" in text

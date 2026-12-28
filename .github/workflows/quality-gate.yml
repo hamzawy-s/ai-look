@@ -43,6 +43,21 @@ jobs:
         run: |
           python --version
           python -m py_compile \
+            ai_intelligence/__init__.py \
+            ai_intelligence/security.py \
+            ai_intelligence/dataset.py \
+            ai_intelligence/qlora_pipeline.py \
+            ai_intelligence/rag.py \
+            ai_intelligence/knowledge.py \
+            ai_intelligence/knowledge_update.py \
+            ai_intelligence/ml_triage.py \
+            ai_intelligence/report_engine.py \
+            ai_intelligence/ml_rag_pipeline.py \
+            ai_intelligence/enrichment.py \
+            ai_intelligence/providers.py \
+            ai_intelligence/serving.py \
+            ai_intelligence/bridge.py \
+            ai_intelligence/benchmark.py \
             api/ai_control.py \
             api/app.py \
             api/schemas.py \
@@ -53,8 +68,9 @@ jobs:
             reporting/report_presentation.py \
             reporting/sarif.py \
             tests/test_web_platform_api.py \
-            tests/test_product_platform_contracts.py
-          python -c "import api.ai_control, api.app, api.schemas, api.security, api.server, api.service, reporting.reporter, reporting.report_presentation, reporting.sarif; print('PYTHON_IMPORTS_OK')"
+            tests/test_product_platform_contracts.py \
+            tests/test_ai_intelligence_layer.py
+          python -c "import ai_intelligence, ai_intelligence.dataset, ai_intelligence.qlora_pipeline, ai_intelligence.rag, ai_intelligence.knowledge, ai_intelligence.knowledge_update, ai_intelligence.ml_triage, ai_intelligence.report_engine, ai_intelligence.ml_rag_pipeline, ai_intelligence.enrichment, ai_intelligence.providers, ai_intelligence.serving, ai_intelligence.bridge, ai_intelligence.benchmark, api.ai_control, api.app, api.schemas, api.security, api.server, api.service, reporting.reporter, reporting.report_presentation, reporting.sarif; print('PYTHON_IMPORTS_OK')"
 
       - name: Validate config.yaml and documentation links
         run: |
@@ -97,6 +113,8 @@ jobs:
               pathlib.Path("README.md"),
               pathlib.Path("docs/web-platform-architecture.md"),
               pathlib.Path("docs/product-status.md"),
+              pathlib.Path("docs/qlora-serving.md"),
+              pathlib.Path("docs/ai-explainer-benchmark.md"),
           ]
           broken = []
           checked = 0
@@ -120,6 +138,7 @@ jobs:
           python -m pytest \
             tests/test_web_platform_api.py \
             tests/test_product_platform_contracts.py \
+            tests/test_ai_intelligence_layer.py \
             -v -ra --tb=short --junitxml=.tmp/pytest-quality.xml
           python - <<'PY'
           import sys, xml.etree.ElementTree as ET

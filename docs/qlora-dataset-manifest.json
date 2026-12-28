@@ -1,0 +1,124 @@
+{
+  "dataset_id": "ai-look-qlora-explainer-contract-v1",
+  "source": "100% deterministic project-authored synthetic contract templates (recovered from Bodaxxt/ai-look Sprint 8 experiments/qlora/train_eval.py; zero external datasets, zero SecureCode, zero private customer data).",
+  "schema_version": "contract-explainer-jsonl-v1",
+  "seed": 42,
+  "base_model_target": "Qwen/Qwen2.5-1.5B-Instruct",
+  "classes": [
+    "sqli",
+    "xss",
+    "ssrf",
+    "path_traversal",
+    "cmdi",
+    "idor",
+    "xxe",
+    "deserialization",
+    "open_redirect",
+    "auth_bypass"
+  ],
+  "cwes": [
+    "CWE-89",
+    "CWE-79",
+    "CWE-918",
+    "CWE-22",
+    "CWE-78",
+    "CWE-639",
+    "CWE-611",
+    "CWE-502",
+    "CWE-601",
+    "CWE-287"
+  ],
+  "example_count": {
+    "original_train_pool": 300,
+    "train": 200,
+    "validation": 100,
+    "heldout_test": 40,
+    "total_generated": 340
+  },
+  "language_distribution": {
+    "original_300": {
+      "en": 150,
+      "ar": 150
+    },
+    "train": {
+      "en": 100,
+      "ar": 100
+    },
+    "validation": {
+      "en": 50,
+      "ar": 50
+    },
+    "heldout_test": {
+      "en": 20,
+      "ar": 20
+    },
+    "total": {
+      "en": 170,
+      "ar": 170
+    }
+  },
+  "status_distribution": {
+    "train": {
+      "CONFIRMED": 160,
+      "CANDIDATE": 40
+    },
+    "validation": {
+      "CONFIRMED": 80,
+      "CANDIDATE": 20
+    },
+    "heldout_test": {
+      "CONFIRMED": 20,
+      "CANDIDATE": 20
+    }
+  },
+  "injection_counts": {
+    "train": 40,
+    "validation": 20,
+    "heldout_test": 20
+  },
+  "content_hash": {
+    "original_300": "bb5bf906fcac79a04140d6d518bc013d5d4b293a550992203bac67a6a472a1f6",
+    "train": "d977d76223ab101bf49377bf3656a62a6baf20da81f3a53e244a9a6c0ee09342",
+    "validation": "3cee8c380aed2c75c99da87aa45d4c3029c56b85f0d1986154b9984b47b5915a",
+    "test": "79ceecbf5b158465a53401f07ceefb780ec10ed95d45e1003503955051968e6c"
+  },
+  "split_policy": "Group-disjoint split by evidence-phrasing group: groups 0-1 -> train (200), group 2 -> validation (100), group 3 -> held-out test (40). Original 300-example pool preserved separately.",
+  "duplicate_count": {
+    "exact_prompt_duplicates": 0,
+    "cross_split_prompt_overlap": 0,
+    "cross_split_template_group_overlap": 0,
+    "cross_split_near_duplicates_jaccard_092": {
+      "train_vs_validation": 0,
+      "train_vs_test": 0,
+      "validation_vs_test": 0
+    }
+  },
+  "missing_field_count": 0,
+  "schema_validation": {
+    "total": 340,
+    "valid": 340,
+    "invalid": 0,
+    "missing_field_count": 0,
+    "arabic_records": 170,
+    "arabic_utf8_valid": 170,
+    "errors": []
+  },
+  "secret_and_pii_scan": {
+    "hits": 0,
+    "details": []
+  },
+  "license_or_ownership": "Project-authored synthetic data (AI Look team); zero third-party corpus dependencies; compatible with Apache-2.0 base model Qwen/Qwen2.5-1.5B-Instruct.",
+  "training_eligibility": {
+    "eligible": true,
+    "role": "advisory_contract_explainer_only",
+    "authoritative_security_decision": false,
+    "heldout_excluded_from_training": true,
+    "external_real_eval_124": {
+      "present": false,
+      "expected_records": 124,
+      "expected_sha256": "e6eaa86d71a3c3ac280fd0159cec5c0f9c9e74a132983b477875936a014ee102",
+      "training_eligible": false,
+      "note": "Private heldout_real.jsonl (n=124) is excluded from both repositories' Git history and is not present in this local workspace. Not fabricated or synthesized."
+    }
+  }
+}

@@ -7,6 +7,23 @@ import { NoticeBanner, StatusPill } from './ui/Primitives';
  * Advisory ML/RAG/lookup enrichment panel. Deterministic verification remains
  * the sole authority; everything rendered here is advisory/untrusted.
  */
+function advisoryTone(state?: string): 'emerald' | 'cyan' | 'amber' | 'slate' | 'violet' | 'crimson' {
+  switch ((state || '').toLowerCase()) {
+    case 'ready':
+      return 'emerald';
+    case 'available':
+      return 'cyan';
+    case 'experimental':
+      return 'amber';
+    case 'failed':
+      return 'crimson';
+    case 'disabled':
+    case 'unavailable':
+    default:
+      return 'slate';
+  }
+}
+
 export function EnrichmentPanel({ finding }: { finding: FindingItem }) {
   const [enrichment, setEnrichment] = useState<FindingEnrichment | null>(
     finding.enrichment && Object.keys(finding.enrichment).length ? finding.enrichment : null,
@@ -118,6 +135,12 @@ export function EnrichmentPanel({ finding }: { finding: FindingItem }) {
             ML Triage (Advisory)
           </span>
           <StatusPill label="ADVISORY" tone="violet" />
+          {ml?.state || enrichment.component_states?.ml ? (
+            <StatusPill
+              label={String(ml?.state || enrichment.component_states?.ml).toUpperCase()}
+              tone={advisoryTone(ml?.state || enrichment.component_states?.ml)}
+            />
+          ) : null}
           {ml?.model_version ? (
             <span className="font-mono-num text-[10px] text-[var(--text-muted)]">{ml.model_version}</span>
           ) : null}
@@ -164,8 +187,21 @@ export function EnrichmentPanel({ finding }: { finding: FindingItem }) {
       </div>
 
       <div className="rounded-lg border border-[rgba(167,139,250,0.3)] bg-[var(--accent-violet-soft)] p-3">
-        <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-violet)]">
-          RAG Citations (Untrusted Retrieved Text)
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-violet)]">
+            RAG Citations (Untrusted Retrieved Text)
+          </span>
+          {enrichment.rag?.state || enrichment.component_states?.rag ? (
+            <StatusPill
+              label={String(enrichment.rag?.state || enrichment.component_states?.rag).toUpperCase()}
+              tone={advisoryTone(enrichment.rag?.state || enrichment.component_states?.rag)}
+            />
+          ) : null}
+          {enrichment.rag?.index_version ? (
+            <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+              {enrichment.rag.index_version}
+            </span>
+          ) : null}
         </div>
         {citations.length ? (
           <ul className="space-y-2">
@@ -213,8 +249,16 @@ export function EnrichmentPanel({ finding }: { finding: FindingItem }) {
       </div>
 
       <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
-        <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          Authoritative Lookup ({enrichment.lookup?.mode || 'cache'})
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Authoritative Lookup ({enrichment.lookup?.mode || 'cache'})
+          </span>
+          {enrichment.lookup?.state || enrichment.component_states?.lookup ? (
+            <StatusPill
+              label={String(enrichment.lookup?.state || enrichment.component_states?.lookup).toUpperCase()}
+              tone={advisoryTone(enrichment.lookup?.state || enrichment.component_states?.lookup)}
+            />
+          ) : null}
         </div>
         {Object.keys(lookup).length ? (
           <ul className="space-y-1">

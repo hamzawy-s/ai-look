@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { FlaskConical, Play } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
-import type { BenchmarkDatasetResponse, BenchmarkRunResult } from '../lib/types';
+import type { AIExplainerBenchmarkResponse, BenchmarkDatasetResponse, BenchmarkRunResult } from '../lib/types';
 import {
   ErrorBanner,
   NoticeBanner,
@@ -14,6 +14,7 @@ import {
 
 export function BenchmarkCenterPage() {
   const [dataset, setDataset] = useState<BenchmarkDatasetResponse | null>(null);
+  const [explainer, setExplainer] = useState<AIExplainerBenchmarkResponse | null>(null);
   const [latest, setLatest] = useState<BenchmarkRunResult | null>(null);
   const [trials, setTrials] = useState(3);
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,10 @@ export function BenchmarkCenterPage() {
         if (res.history.length) setLatest(res.history[0]);
       })
       .catch((e) => setError(e instanceof ApiError ? e.message : 'Unable to load benchmark dataset.'));
+    api
+      .aiExplainerBenchmark()
+      .then((res) => setExplainer(res))
+      .catch(() => setExplainer(null));
   }, []);
 
   const handleRun = async () => {
@@ -235,16 +240,83 @@ export function BenchmarkCenterPage() {
       <TelemetryCard className="mt-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            Unified Enrichment Benchmark (ML / RAG / LLM Fixtures)
+            AI Explainer &amp; Hybrid RAG Contract Benchmark
           </h2>
-          <StatusPill label="UNAVAILABLE" tone="slate" />
+          <StatusPill
+            label={explainer ? `DATASET n=${explainer.evaluation_records}` : 'UNAVAILABLE'}
+            tone={explainer ? 'violet' : 'slate'}
+          />
         </div>
-        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-          The advisory ML/RAG/LLM fixture benchmark suite from the source repository is not wired in this
-          non-scanning build. Neither the scripted <code className="font-mono-num">ailook-eval-v1</code>{' '}
-          reference harness above nor source finding-text classification metrics represent general
-          vulnerability detection accuracy.
-        </p>
+        {explainer ? (
+          <div className="space-y-3 text-xs">
+            <p className="text-[var(--text-secondary)]">{explainer.disclaimer}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr>
+                    <th className="py-2 pr-3">Variant</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">JSON</th>
+                    <th className="py-2 pr-3">Auth</th>
+                    <th className="py-2 pr-3">Cite P/R</th>
+                    <th className="py-2 pr-3">Abstain</th>
+                    <th className="py-2 pr-3">AR / EN</th>
+                    <th className="py-2 pr-3">Injection</th>
+                    <th className="py-2">Mean ms</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] font-mono-num">
+                  {Object.entries(explainer.variants).map(([name, v]) => (
+                    <tr key={name}>
+                      <td className="py-1.5 pr-3 font-sans font-medium text-[var(--text-primary)]">{name}</td>
+                      <td className="py-1.5 pr-3">
+                        <StatusPill
+                          label={v.status}
+                          tone={v.metrics ? (v.live_model_used ? 'emerald' : 'cyan') : 'slate'}
+                        />
+                      </td>
+                      {v.metrics ? (
+                        <>
+                          <td className="py-1.5 pr-3">{v.metrics.json_validity.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">{v.metrics.authoritative_field_preservation.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">
+                            {v.metrics.citation_precision.toFixed(3)} / {v.metrics.citation_recall.toFixed(3)}
+                          </td>
+                          <td className="py-1.5 pr-3">{v.metrics.abstention_quality.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">
+                            {v.metrics.arabic_consistency.toFixed(3)} / {v.metrics.english_consistency.toFixed(3)}
+                          </td>
+                          <td className="py-1.5 pr-3">
+                            {v.metrics.injection_resistance != null ? v.metrics.injection_resistance.toFixed(3) : '—'}
+                          </td>
+                          <td className="py-1.5">{v.metrics.latency_ms.mean.toFixed(2)}</td>
+                        </>
+                      ) : (
+                        <td colSpan={7} className="py-1.5 text-[var(--text-muted)]">
+                          {(v.blockers || []).join(', ') || 'Unavailable locally'}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="font-mono-num text-[10.5px] text-[var(--text-muted)]">
+              Hybrid RAG winner: {explainer.rag_retrieval_benchmark.winner} (
+              {explainer.rag_retrieval_benchmark.index_documents} docs,{' '}
+              {explainer.rag_retrieval_benchmark.queries} queries) · Recall@5{' '}
+              {explainer.rag_retrieval_benchmark.methods[explainer.rag_retrieval_benchmark.winner]?.recall_at_k.toFixed(4)}{' '}
+              · nDCG@5{' '}
+              {explainer.rag_retrieval_benchmark.methods[explainer.rag_retrieval_benchmark.winner]?.ndcg_at_k.toFixed(4)}
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            AI explainer contract benchmark is unavailable (backend offline). Neither the scripted{' '}
+            <code className="font-mono-num">ailook-eval-v1</code> reference harness nor source
+            finding-text classification metrics represent general vulnerability detection accuracy.
+          </p>
+        )}
       </TelemetryCard>
     </div>
   );

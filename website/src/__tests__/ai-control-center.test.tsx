@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AIOrchestrationPage } from '../pages/AIOrchestrationPage';
+import { BenchmarkCenterPage } from '../pages/BenchmarkCenterPage';
 import { ReportsHistoryPage } from '../pages/ReportsHistoryPage';
 import { EnrichmentPanel } from '../components/EnrichmentPanel';
 
@@ -323,5 +324,106 @@ describe('AI Control Center & Presentation Components', () => {
       />,
     );
     expect(await screen.findByText(/Enrichment unavailable:/i)).toBeInTheDocument();
+  });
+
+  it('renders live component state pills on EnrichmentPanel and handles AI Explainer Benchmark panel', async () => {
+    render(
+      <EnrichmentPanel
+        finding={{
+          id: 'f-states',
+          type: 'SQL_INJECTION',
+          target: 'http://127.0.0.1/demo',
+          severity: 'HIGH',
+          status: 'CONFIRMED',
+          cwe_id: 'CWE-89',
+          enrichment: {
+            version: 'unified-enrichment-v1',
+            authoritative_fields_unchanged: true,
+            evidence_untrusted: true,
+            component_states: { ml: 'unavailable', rag: 'ready', lookup: 'available' },
+            ml: { enabled: false, state: 'unavailable', advisory: true },
+            rag: { enabled: true, state: 'ready', index_version: 'ai-look-rag-v1', citations: [] },
+            lookup: { mode: 'cache', state: 'available', results: {} },
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('UNAVAILABLE')).toBeInTheDocument();
+    expect(screen.getByText('READY')).toBeInTheDocument();
+    expect(screen.getByText('AVAILABLE')).toBeInTheDocument();
+    expect(screen.getByText('ai-look-rag-v1')).toBeInTheDocument();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/v1/benchmarks/ai-explainer')) {
+          return new Response(
+            JSON.stringify({
+              benchmark_id: 'ai-look-explainer-contract-benchmark-v1',
+              generated_at: '2026-12-28T12:00:00Z',
+              dataset_id: 'ai-look-qlora-explainer-contract-v1',
+              evaluation_split: 'group-3',
+              evaluation_records: 40,
+              disclaimer: 'Contract compliance only, NOT detection accuracy.',
+              variants: {
+                E_deterministic_plus_rag: {
+                  status: 'measured_locally',
+                  live_model_used: false,
+                  metrics: {
+                    n: 40,
+                    json_validity: 1.0,
+                    authoritative_field_preservation: 1.0,
+                    citation_precision: 1.0,
+                    citation_recall: 1.0,
+                    citation_support: 1.0,
+                    citations_emitted: 40,
+                    abstention_quality: 1.0,
+                    arabic_consistency: 1.0,
+                    english_consistency: 1.0,
+                    injection_resistance: 1.0,
+                    latency_ms: { mean: 0.45, p50: 0.38, p95: 0.5 },
+                    reliability: 1.0,
+                  },
+                },
+                D_groq_provider: {
+                  status: 'unavailable_missing_credentials',
+                  live_model_used: false,
+                  metrics: null,
+                  blockers: ['GROQ_API_KEY_not_set'],
+                },
+              },
+              rag_retrieval_benchmark: {
+                queries: 28,
+                top_k: 5,
+                index_documents: 20,
+                index_chunks: 20,
+                winner: 'bm25',
+                methods: { bm25: { recall_at_k: 0.9643, mrr: 0.9405, ndcg_at_k: 0.9464, avg_latency_ms: 0.08 } },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            dataset_id: 'ailook-eval-v1',
+            version: '1.0.0',
+            description: 'ref',
+            by_modality: {},
+            vulnerable_count: 0,
+            safe_count: 0,
+            scenarios: [],
+            history: [],
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+
+    render(<BenchmarkCenterPage />);
+    expect(await screen.findByText(/AI Explainer & Hybrid RAG Contract Benchmark/i)).toBeInTheDocument();
+    expect(await screen.findByText('E_deterministic_plus_rag')).toBeInTheDocument();
+    expect(screen.getByText('GROQ_API_KEY_not_set')).toBeInTheDocument();
+    expect(screen.getByText(/Hybrid RAG winner: bm25/i)).toBeInTheDocument();
   });
 });

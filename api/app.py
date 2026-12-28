@@ -16,7 +16,9 @@ from .schemas import (
     CreateMissionRequest,
     GenerateReportRequest,
     IngestHarRequest,
+    KnowledgeUpdateRequest,
     MissionTransitionRequest,
+    RagSearchRequest,
     RegisterProviderRequest,
     RetestRequest,
     RunAssessmentRequest,
@@ -233,6 +235,32 @@ def create_app(
     async def ai_stack():
         return service.ai_stack_status()
 
+    @app.get("/api/v1/ai/serving/health")
+    async def ai_serving_health(probe: bool = Query(default=False)):
+        return service.ai_serving_health(probe=probe)
+
+    @app.get("/api/v1/ai/knowledge/status")
+    async def ai_knowledge_status():
+        return service.ai_knowledge_status()
+
+    @app.post("/api/v1/ai/knowledge/update")
+    async def ai_knowledge_update(req: KnowledgeUpdateRequest):
+        try:
+            return service.ai_knowledge_update(req)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.post("/api/v1/ai/knowledge/rollback")
+    async def ai_knowledge_rollback():
+        return service.ai_knowledge_rollback()
+
+    @app.post("/api/v1/ai/rag/search")
+    async def ai_rag_search(req: RagSearchRequest):
+        try:
+            return service.ai_rag_search(req)
+        except ServiceError as err:
+            _raise_http(err)
+
     @app.post("/api/v1/ai/providers")
     async def register_provider(req: RegisterProviderRequest):
         try:
@@ -258,6 +286,10 @@ def create_app(
     @app.get("/api/v1/benchmarks/dataset")
     async def benchmark_dataset():
         return service.get_benchmark_dataset()
+
+    @app.get("/api/v1/benchmarks/ai-explainer")
+    async def benchmark_ai_explainer():
+        return service.get_ai_explainer_benchmark()
 
     @app.post("/api/v1/benchmarks/run-reference")
     async def run_benchmark(req: RunBenchmarkRequest):
