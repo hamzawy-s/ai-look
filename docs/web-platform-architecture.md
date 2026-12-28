@@ -55,9 +55,22 @@ Open `http://127.0.0.1:5173/` while `python -m api.server` runs on `127.0.0.1:84
 | **Autonomous Mission Center** | Connected (Live DB + SSE) | `MissionController` create/run/pause/cancel, DAG visualization, approval queue, coverage honesty |
 | **Assessment Workspace** | Connected (Live Engine) | Pre-flight `ScopeAuthorizationPolicy` check + `Adapter2PipelineRunner` jobs |
 | **Application Intelligence** | Connected (Passive HAR) | Zero-network `GovernedTrafficRecorder` redaction + SQLite `ApplicationStateGraph` |
-| **Findings & Evidence** | Connected + Artifacts | Live Core DB findings separated from Phase 18 `ARTIFACT_REPORT`s and unverified candidates |
+| **Findings & Evidence** | Connected + Artifacts | Live Core DB findings separated from Phase 18 `ARTIFACT_REPORT`s and unverified candidates; `EnrichmentPanel` reports unavailable advisory enrichment honestly |
 | **Multi-Identity Authz** | Connected (Validator + Artifacts) | Live `DeclarativeAuthzSpec` validation + Phase 18 crAPI BOLA artifacts |
-| **AI Orchestration** | Connected (Honest Readiness) | Encrypted backend provider CRUD + test gate; live cloud/local models currently unconfigured |
-| **Benchmark Center** | Scripted Reference Harness | Runs `BenchmarkRunner` over `ailook-eval-v1`; `MODE_E_EXTERNAL_PLATFORM` is `UNAVAILABLE` |
-| **Reports & History** | Connected + Artifacts | Live JSON/CSV/SARIF 2.1.0 exports, Phase 18 artifact listing, append-only audit log |
+| **AI Orchestration** | Connected (Control Center + Vault) | AI Control Center presets (`fastest`/`balanced`/`highest_accuracy`), 15 honest component states, encrypted backend provider CRUD + test gate; experimental agents remain disabled |
+| **Benchmark Center** | Scripted Reference Harness | Runs `BenchmarkRunner` over `ailook-eval-v1` (formula verification, NOT general detection accuracy); `MODE_E_EXTERNAL_PLATFORM` and unified ML/RAG/LLM fixture suite are `UNAVAILABLE` |
+| **Reports & History** | Connected + Bilingual Deterministic | Live JSON/CSV/SARIF 2.1.0/HTML exports, EN/AR deterministic reports with serving provenance, Phase 18 artifact listing, append-only audit log |
 | **Adapters 1 & 3 UI** | Separated / Planned | Intentionally kept outside Adapter 2 until dedicated service APIs exist |
+
+## Non-Scanning Product Integration Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/ai/control-center` | Active runtime preset and honest status rows for 15 platform/AI components |
+| `POST` | `/api/v1/ai/preset` | Update runtime preset (`fastest`, `balanced`, `highest_accuracy`); never enables experimental agents |
+| `GET` | `/api/v1/ai/stack` | Secret-free advisory AI stack readiness snapshot |
+| `GET` | `/api/v1/findings/{finding_id}/enrichment` | Persisted advisory enrichment or honest `unavailable` status |
+| `POST` | `/api/v1/reports/generate` | Bilingual (`en`/`ar`) deterministic report generation with provenance |
+| `GET` | `/api/v1/reports/export/{project_id}?format=html` | Escaped self-contained HTML export alongside `json`, `csv`, and `sarif` |
+
+See [`docs/product-status.md`](product-status.md) for the complete status matrix and change log.

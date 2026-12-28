@@ -144,9 +144,249 @@ export interface FindingItem {
   origin?: 'LIVE_CORE_DB' | 'ARTIFACT_REPORT';
   artifact_file?: string;
   promoted?: boolean;
+  cvss_score?: number | null;
+  priority_score?: number;
+  priority_reasons?: string[];
+  first_seen?: string | null;
+  last_seen?: string | null;
+  ml_class?: string | null;
+  ml_confidence?: number | null;
+  ml_class_suggestions?: Array<{ label: string; probability: number }>;
+  ml_cwe_suggestions?: Array<{ cwe: string; probability: number }>;
+  ml_false_positive_risk?: number | null;
+  ml_priority_adjustment?: number;
+  ml_model_version?: string | null;
+  ml_reasons?: string[];
+  enrichment?: FindingEnrichment | null;
+}
+
+export interface RagCitation {
+  citation_id: string;
+  doc_id?: string;
+  cwe_ids?: string[];
+  title?: string;
+  text?: string;
+  score?: number;
+  source?: string;
+  source_url?: string | null;
+  license?: string;
+  injection_flags?: string[];
+  matched_queries?: Array<{ origin: string; weight: number; rank: number }>;
+  untrusted?: boolean;
+}
+
+export interface LookupResult {
+  source?: string;
+  identifier?: string;
+  available: boolean;
+  facts?: Record<string, unknown>;
+  provenance?: {
+    source_url?: string;
+    fetched_at?: string | null;
+    cache_status?: string;
+    license?: string;
+    authoritative?: boolean;
+  };
+  reason?: string | null;
+}
+
+export interface CitationFilterDrop {
+  citation_id?: string;
+  finding_id?: string;
+  reason?: string;
+  [key: string]: unknown;
+}
+
+export interface FindingEnrichment {
+  version?: string;
+  enriched_at?: string;
+  ml?: {
+    enabled?: boolean;
+    advisory?: boolean;
+    class?: string | null;
+    confidence?: number | null;
+    class_suggestions?: Array<{ label: string; probability: number }>;
+    cwe_suggestions?: Array<{ cwe: string; probability: number }>;
+    false_positive_risk?: number | null;
+    priority_adjustment?: number;
+    model_version?: string | null;
+    reasons?: string[];
+  };
+  rag?: {
+    enabled?: boolean;
+    source?: string | null;
+    abstain?: boolean;
+    latency_ms?: number | null;
+    authority_order?: string[] | null;
+    queries?: Array<{ origin?: string; weight?: number }>;
+    citations?: RagCitation[];
+  };
+  latency_ms?: number;
+  source_path?: string;
+  citation_filter?: { dropped: CitationFilterDrop[] };
+  lookup?: { mode?: string; results?: Record<string, LookupResult> };
+  priority?: { score?: number; reasons?: string[]; ml_adjustment?: number };
+  injection_flags?: string[];
+  evidence_untrusted?: boolean;
+  authoritative_fields_unchanged?: boolean;
+}
+
+export interface FindingEnrichmentResponse {
+  finding_id: string;
+  enrichment: FindingEnrichment | null;
+  ml_class?: string | null;
+  ml_confidence?: number | null;
+  source: string;
+  reason?: string | null;
+}
+
+export type AIPresetId = 'fastest' | 'balanced' | 'highest_accuracy';
+
+export interface AIStackStatus {
+  enrichment: {
+    enabled?: boolean;
+    ml_enabled?: boolean;
+    rag_enabled?: boolean;
+    rag_source?: string | null;
+    lookup_mode?: string;
+    authoritative_decision_maker?: string;
+    ml_llm_advisory_only?: boolean;
+    model?: {
+      available?: boolean;
+      loaded?: boolean;
+      version?: string | null;
+      class_labels?: number;
+      cwe_labels?: number;
+      sha256?: string;
+    };
+    errors?: string[];
+  };
+  knowledge: {
+    available?: boolean;
+    stored_documents?: number;
+    last_run?: string | { started_at?: string; finished_at?: string } | null;
+    index?: { exists?: boolean; documents?: number; chunks?: number };
+    reason?: string;
+    error?: string;
+  };
+  llm: {
+    profiles: Array<{
+      name: string;
+      enabled: boolean;
+      base_url?: string;
+      model: string;
+      api_key_env?: string | null;
+      api_key_present?: boolean | null;
+      purpose?: string;
+    }>;
+    default_profile: string;
+    llm_opt_in: boolean;
+    deterministic_fallback: boolean;
+    serving?: Record<string, unknown>;
+  };
+}
+
+export interface ReportProvenance {
+  llm_used?: boolean;
+  generator?: string;
+  provider?: string;
+  fallback_reason?: string | null;
+  latency_ms?: number;
+  attempts?: Array<{ provider: string; outcome: string; reason?: string | null; latency_ms?: number }>;
+  preset?: string;
+  lookup_mode?: string;
+  batch_size?: number;
+}
+
+export interface GeneratedReportResponse {
+  report: {
+    title: string;
+    language: string;
+    audience: string;
+    executive_summary: string;
+    technical_summary: string;
+    finding_summaries: Array<{
+      finding_id: string;
+      title: string;
+      status: string;
+      severity: string;
+      cwe_id?: string | null;
+      cvss_score?: number | null;
+      explanation: string;
+      remediation_steps: string[];
+      retest_steps?: string[];
+      citations: string[];
+    }>;
+    coverage_notes?: string[];
+    limitations?: string[];
+    citations: string[];
+    abstained: boolean;
+    requires_human_review: boolean;
+    generator: string;
+  };
+  generator: string;
+  llm_used: boolean;
+  llm_profile?: string | null;
+  llm_requested?: boolean;
+  validation_error?: string | null;
+  fallback_reason?: string | null;
+  latency_ms?: number | null;
+  batch_size?: number | null;
+  preset?: AIPresetId;
+  preset_applied?: AIPresetId | null;
+  preset_config?: {
+    lookup_mode: string;
+    use_llm: boolean;
+    llm_profile: string | null;
+    chain: string[];
+    batch_size: number;
+  };
+  provenance?: ReportProvenance | null;
+  citation_filter?: { dropped: CitationFilterDrop[] };
+  injection_flags?: string[];
+}
+
+export interface AIPresetConfig {
+  preset: AIPresetId;
+  name: string;
+  lookup_mode: 'cache' | 'network';
+  report: { use_llm: boolean; llm_profile: string | null; chain: string[] };
+  batch_size: number;
+  summary: string;
+  warnings: string[];
+}
+
+export type AIComponentState = 'default' | 'optional' | 'experimental' | 'disabled' | 'unavailable';
+
+export interface AIComponent {
+  id: string;
+  name: string;
+  state: AIComponentState;
+  enabled: boolean;
+  health: string;
+  readiness: string;
+  detail: string;
+  enable_steps: string[];
+  evidence?: string | null;
+}
+
+export interface AIControlCenterResponse {
+  active_preset: AIPresetId;
+  presets: AIPresetConfig[];
+  config: {
+    lookup_mode: string;
+    report: { use_llm: boolean; llm_profile: string | null; chain: string[] };
+    batch_size: number;
+    batch_note: string;
+    multi_agent_enabled: boolean;
+    critic_enabled_by_preset: boolean;
+  };
+  components: AIComponent[];
+  serving?: Record<string, unknown> | null;
 }
 
 export interface CandidateItem {
+  enrichment?: FindingEnrichment | null;
   finding_type: string;
   target: string;
   parameter?: string;
@@ -272,6 +512,7 @@ export interface AppGraphResponse {
 }
 
 export interface AIOverviewResponse {
+  ai_stack?: AIStackStatus;
   authoritative_security_decision: boolean;
   default_model_id: string | null;
   providers: Array<{

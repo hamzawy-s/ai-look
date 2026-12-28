@@ -1,11 +1,16 @@
 import type {
+  AIControlCenterResponse,
   AIOverviewResponse,
+  AIPresetId,
+  AIStackStatus,
   AppGraphResponse,
   AssessmentJob,
   BenchmarkDatasetResponse,
   BenchmarkRunResult,
   CandidateItem,
+  FindingEnrichmentResponse,
   FindingItem,
+  GeneratedReportResponse,
   HealthResponse,
   MissionDetailResponse,
   MissionEventItem,
@@ -222,4 +227,26 @@ export const api = {
       artifact_files: Array<{ name: string; relative_path: string; format: string; size_bytes: number; origin: string }>;
     }>('/api/v1/reports'),
   auditEvents: (limit = 100) => request<{ events: MissionEventItem[] }>(`/api/v1/audit/events?limit=${limit}`),
+
+  findingEnrichment: (id: string) =>
+    request<FindingEnrichmentResponse>(`/api/v1/findings/${encodeURIComponent(id)}/enrichment`),
+  aiStack: () => request<AIStackStatus>('/api/v1/ai/stack'),
+  aiControlCenter: () => request<AIControlCenterResponse>('/api/v1/ai/control-center'),
+  applyAIPreset: (preset: AIPresetId) =>
+    request<AIControlCenterResponse>('/api/v1/ai/preset', {
+      method: 'POST',
+      body: JSON.stringify({ preset }),
+    }),
+  generateReport: (payload: {
+    project_id: string;
+    language: 'en' | 'ar';
+    audience: 'technical' | 'executive';
+    use_llm?: boolean | null;
+    llm_profile?: string | null;
+    preset?: AIPresetId | null;
+  }) =>
+    request<GeneratedReportResponse>('/api/v1/reports/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

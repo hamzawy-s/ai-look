@@ -130,3 +130,16 @@ class RetestRequest(_StrictModel):
     scope: ScopePolicyInput
     enable_lab_fixtures: bool = False
     seed_params: Dict[str, str] = Field(default_factory=dict)
+
+
+class ApplyPresetRequest(_StrictModel):
+    preset: Literal["fastest", "balanced", "highest_accuracy"]
+
+
+class GenerateReportRequest(_StrictModel):
+    project_id: str = Field(min_length=1, max_length=80)
+    language: Literal["en", "ar"] = "en"
+    audience: Literal["technical", "executive"] = "technical"
+    use_llm: Optional[bool] = None
+    llm_profile: Optional[str] = Field(default=None, max_length=60)
+    preset: Optional[Literal["fastest", "balanced", "highest_accuracy"]] = None

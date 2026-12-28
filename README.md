@@ -220,7 +220,7 @@ python main.py mission run --scope-file scope.json --target http://127.0.0.1:130
 python main.py mission status --mission-id m-001 --db-path data/lifecycle.db
 ```
 
-See [`docs/adapter2-final-handover-report.md`](docs/adapter2-final-handover-report.md) for the complete architecture, capability matrix, and Level 3 benchmark summary, and [`lab/README.md`](lab/README.md) for the isolated Docker Compose lab manifests.
+See [`docs/adapter2-final-handover-report.md`](docs/adapter2-final-handover-report.md) for the complete architecture, capability matrix, and Level 3 benchmark summary, [`docs/web-platform-architecture.md`](docs/web-platform-architecture.md) for the local FastAPI + React web console, [`docs/product-status.md`](docs/product-status.md) for the current component status matrix, and [`lab/README.md`](lab/README.md) for the isolated Docker Compose lab manifests.
 
 ## Testing
 
@@ -254,10 +254,10 @@ The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, 
 ## Current limitations
 
 - **Validation status taxonomy:**
-  - *Implemented & unit/fixture-verified:* Phases 0–25 (Core, Scope, RequestEngine, SQLi, XSS, CMDi, Exposure, Authz, Mission Controller, Browser/HAR Intelligence, Multi-Model Orchestration, Benchmark Platform).
-  - *Tested with mocks:* Multi-model specialist routing (Phase 24), `ModelRouter` provider protocols & failover (Phase 8), and Mode A–D benchmark runners (Phase 25). Live external AI providers and restricted Mythos-class models are **not configured / unavailable** on this host.
+  - *Implemented & unit/fixture-verified:* Phases 0–25 (Core, Scope, RequestEngine, SQLi, XSS, CMDi, Exposure, Authz, Mission Controller, Browser/HAR Intelligence, Multi-Model Orchestration, Benchmark Platform) and the local **Obsidian Telemetry** Web Platform (`api/` + `website/`, merged in PR #25). See [`docs/web-platform-architecture.md`](docs/web-platform-architecture.md) and [`docs/product-status.md`](docs/product-status.md).
+  - *Tested with mocks:* Multi-model specialist routing (Phase 24), `ModelRouter` provider protocols & failover (Phase 8), and Mode A–D benchmark runners (Phase 25 — formula/denominator verification, **not** general vulnerability detection accuracy). Live external AI providers and restricted Mythos-class models are **not configured / unavailable** on this host.
   - *Tested against real Docker applications:* 11 Phase 18 Docker E2E runs (`artifacts/phase18/`), real-shell `ailook-cmdi-fixture`, Nuclei `v3.11.1` observations, Trivy `0.77.0` image scan, WAF rule `990103`, and manual crAPI A/B checks.
-  - *Not yet validated / planned:* Live web operator dashboard UI (read-model JSON contract defined in Phase 21 `mission_view.py`), GitHub Actions CI (`0` remote workflows configured), and external `ARTEX` / Mythos-class benchmark runs (`UNAVAILABLE`).
+  - *Unavailable / stub / planned on `main`:* Adapter 1 SAST/SCA/Sandbox (`NotImplementedError` stubs on `main`), Adapter 3 scheduler/regression/monitoring SDK/EventBus (stubs/unused starter), advisory ML triage/RAG/knowledge lookup/updater, QLoRA serving endpoint, live report LLM wiring, GitHub Actions CI (`0` workflows configured), and external `ARTEX` / Mythos-class benchmark runs (`UNAVAILABLE`).
 - SQLi verification supports conservative numeric and bare single-quoted string input grammars and Boolean controls; unsupported grammars fail closed to `SKIPPED`/`INCONCLUSIVE`.
 - Active `COMMAND_INJECTION`, `SSRF`, `LOCAL_FILE_INCLUSION`, and `PATH_TRAVERSAL` checks remain hard-gated to loopback targets with explicit lab flags (`--enable-lab-fixtures`).
 - `SESSION_MANAGEMENT_WEAKNESS` cookie-flag checks and `WEAK_TLS_CONFIGURATION` downgrade probes remain `BLOCKED_BY_DESIGN` to keep protected `request.py` unchanged.

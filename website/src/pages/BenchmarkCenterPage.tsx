@@ -231,6 +231,21 @@ export function BenchmarkCenterPage() {
           </table>
         </div>
       </TelemetryCard>
+
+      <TelemetryCard className="mt-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+            Unified Enrichment Benchmark (ML / RAG / LLM Fixtures)
+          </h2>
+          <StatusPill label="UNAVAILABLE" tone="slate" />
+        </div>
+        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          The advisory ML/RAG/LLM fixture benchmark suite from the source repository is not wired in this
+          non-scanning build. Neither the scripted <code className="font-mono-num">ailook-eval-v1</code>{' '}
+          reference harness above nor source finding-text classification metrics represent general
+          vulnerability detection accuracy.
+        </p>
+      </TelemetryCard>
     </div>
   );
 }

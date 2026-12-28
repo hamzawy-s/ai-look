@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BrainCircuit, Lock, Play, Plus, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
-import type { AIOverviewResponse } from '../lib/types';
+import type {
+  AIComponentState,
+  AIControlCenterResponse,
+  AIOverviewResponse,
+  AIPresetId,
+  AIStackStatus,
+} from '../lib/types';
 import {
   ErrorBanner,
   NoticeBanner,
@@ -12,6 +18,9 @@ import {
 
 export function AIOrchestrationPage() {
   const [data, setData] = useState<AIOverviewResponse | null>(null);
+  const [stack, setStack] = useState<AIStackStatus | null>(null);
+  const [control, setControl] = useState<AIControlCenterResponse | null>(null);
+  const [presetBusy, setPresetBusy] = useState<AIPresetId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -26,6 +35,17 @@ export function AIOrchestrationPage() {
     try {
       const res = await api.aiOverview();
       setData(res);
+      try {
+        setStack(await api.aiStack());
+      } catch {
+        setStack(null);
+      }
+      try {
+        const cc = await api.aiControlCenter();
+        setControl(cc && Array.isArray(cc.presets) && Array.isArray(cc.components) ? cc : null);
+      } catch {
+        setControl(null);
+      }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Unable to load AI orchestration state.');
     }
@@ -34,6 +54,26 @@ export function AIOrchestrationPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const handleApplyPreset = async (preset: AIPresetId) => {
+    setPresetBusy(preset);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.applyAIPreset(preset);
+      setControl(res);
+      setNotice(
+        `Preset "${preset}" applied at runtime: lookup=${res.config.lookup_mode}, ` +
+          `report chain=${res.config.report.chain.join(' -> ')}, batch=${res.config.batch_size}. ` +
+          'Multi-agent/critic remain experimental and disabled.',
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to apply preset.');
+    } finally {
+      setPresetBusy(null);
+    }
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,6 +147,111 @@ export function AIOrchestrationPage() {
       {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
       {notice ? <NoticeBanner tone="emerald">{notice}</NoticeBanner> : null}
 
+      {/* AI Control Center: runtime presets + honest component states */}
+      <TelemetryCard className="mb-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+            AI Control Center
+          </h2>
+          {control ? (
+            <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+              active preset: {control.active_preset} · lookup: {control.config.lookup_mode} · report:{' '}
+              {control.config.report.chain.join(' -> ')} · batch: {control.config.batch_size} (serving
+              hint, no accuracy effect)
+            </span>
+          ) : (
+            <span className="font-mono-num text-[10px] text-[var(--text-muted)]">control center unavailable</span>
+          )}
+        </div>
+        {control ? (
+          <>
+            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
+              {control.presets.map((preset) => {
+                const active = preset.preset === control.active_preset;
+                return (
+                  <div
+                    key={preset.preset}
+                    className={`rounded-lg border p-3 text-xs ${
+                      active
+                        ? 'border-[rgba(167,139,250,0.55)] bg-[var(--accent-violet-soft)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--text-primary)]">{preset.name}</span>
+                      <StatusPill label={active ? 'ACTIVE' : preset.preset} tone={active ? 'violet' : 'slate'} />
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">{preset.summary}</p>
+                    <div className="font-mono-num mt-2 space-y-0.5 text-[10.5px] text-[var(--text-muted)]">
+                      <div>lookup: {preset.lookup_mode}</div>
+                      <div>report: {preset.report.use_llm ? preset.report.chain.join(' -> ') : 'deterministic (no LLM)'}</div>
+                      <div>batch_size: {preset.batch_size}</div>
+                    </div>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-[10.5px] text-[var(--accent-amber)]">
+                      {preset.warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      disabled={active || presetBusy !== null}
+                      onClick={() => void handleApplyPreset(preset.preset)}
+                      className="mt-3 w-full rounded-lg border border-[var(--border-accent)] bg-[var(--accent-cyan-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-cyan)] disabled:opacity-50"
+                    >
+                      {active ? 'Active preset' : presetBusy === preset.preset ? 'Applying…' : `Apply ${preset.name}`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr>
+                    <th className="py-2 pr-3">Component</th>
+                    <th className="py-2 pr-3">State</th>
+                    <th className="py-2 pr-3">Enabled</th>
+                    <th className="py-2">Health / readiness</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {control.components.map((c) => (
+                    <tr key={c.id} className="align-top">
+                      <td className="py-2 pr-3">
+                        <div className="font-medium text-[var(--text-primary)]">{c.name}</div>
+                        <div className="mt-0.5 max-w-xl text-[11px] leading-relaxed text-[var(--text-secondary)]">{c.detail}</div>
+                        {c.evidence ? (
+                          <div className="mt-0.5 max-w-xl text-[10.5px] text-[var(--text-muted)]">Evidence: {c.evidence}</div>
+                        ) : null}
+                        {c.enable_steps.length ? (
+                          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[10.5px] text-[var(--text-muted)]">
+                            {c.enable_steps.map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <StatusPill label={c.state.toUpperCase()} tone={componentTone(c.state)} />
+                      </td>
+                      <td className="py-2 pr-3">
+                        <StatusPill label={c.enabled ? 'ON' : 'OFF'} tone={c.enabled ? 'emerald' : 'slate'} />
+                      </td>
+                      <td className="font-mono-num py-2 text-[10.5px] text-[var(--text-secondary)]">{c.health}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div className="text-xs text-[var(--text-muted)]">
+            AI Control Center unavailable (backend offline). Presets are applied on the backend at runtime;
+            nothing here is a local-only toggle.
+          </div>
+        )}
+      </TelemetryCard>
+
       {/* Frontier Readiness Slots */}
       <TelemetryCard className="mb-4">
         <div className="mb-3 flex items-center justify-between">
@@ -152,6 +297,83 @@ export function AIOrchestrationPage() {
             </div>
           ))}
         </div>
+      </TelemetryCard>
+
+      {/* Advisory AI Stack Status (read-only honesty card) */}
+      <TelemetryCard className="mb-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+            Advisory AI Stack Status — ML Triage · RAG · Knowledge · LLM
+          </h2>
+          <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+            Read-only status · non-scanning product build
+          </span>
+        </div>
+        {stack ? (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg border border-[rgba(167,139,250,0.3)] bg-[var(--accent-violet-soft)] p-3 text-xs">
+              <div className="font-semibold text-[var(--text-primary)]">Classical ML Triage</div>
+              <div className="mt-1 text-[var(--text-secondary)]">
+                {stack.enrichment.ml_enabled ? 'Loaded' : 'Unavailable (not integrated)'}
+                {stack.enrichment.model?.version ? ` · ${stack.enrichment.model.version}` : ''}
+              </div>
+              <div className="font-mono-num mt-1 text-[10px] text-[var(--text-muted)]">
+                {stack.enrichment.model?.class_labels ?? 0} classes ·{' '}
+                {stack.enrichment.model?.cwe_labels ?? 0} CWE labels · advisory only
+              </div>
+            </div>
+            <div className="rounded-lg border border-[rgba(167,139,250,0.3)] bg-[var(--accent-violet-soft)] p-3 text-xs">
+              <div className="font-semibold text-[var(--text-primary)]">Hybrid RAG</div>
+              <div className="mt-1 text-[var(--text-secondary)]">
+                {stack.enrichment.rag_enabled ? 'Enabled' : 'Unavailable (not integrated)'}
+                {stack.enrichment.rag_source ? ` · ${stack.enrichment.rag_source}` : ''}
+              </div>
+              <div className="font-mono-num mt-1 text-[10px] text-[var(--text-muted)]">
+                lookup preference: {stack.enrichment.lookup_mode || 'cache'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3 text-xs">
+              <div className="font-semibold text-[var(--text-primary)]">Knowledge Updater</div>
+              <div className="mt-1 text-[var(--text-secondary)]">
+                {stack.knowledge.available === false
+                  ? 'Unavailable (not integrated)'
+                  : `${stack.knowledge.stored_documents ?? 0} stored docs · index ${
+                      stack.knowledge.index?.exists ? 'published' : 'seed only'
+                    }`}
+              </div>
+              <div className="font-mono-num mt-1 text-[10px] text-[var(--text-muted)]">
+                last run:{' '}
+                {typeof stack.knowledge.last_run === 'string'
+                  ? stack.knowledge.last_run
+                  : stack.knowledge.last_run?.finished_at ||
+                    stack.knowledge.last_run?.started_at ||
+                    'never'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-3 text-xs">
+              <div className="font-semibold text-[var(--text-primary)]">Report LLM Profiles (Opt-In)</div>
+              <div className="mt-1 space-y-0.5 text-[var(--text-secondary)]">
+                {stack.llm.profiles.length ? (
+                  stack.llm.profiles.slice(0, 4).map((pr) => (
+                    <div key={pr.name} className="font-mono-num text-[10.5px]">
+                      {pr.name}: {pr.model}
+                      {pr.api_key_present != null ? (pr.api_key_present ? ' · key stored' : ' · no key') : ''}
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-[11px] text-[var(--text-muted)]">No live report LLM wired.</div>
+                )}
+              </div>
+              <div className="mt-1 text-[10px] text-[var(--text-muted)]">
+                Default {stack.llm.default_profile} · deterministic fallback always available
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs text-[var(--text-muted)]">
+            AI stack status unavailable (backend offline).
+          </div>
+        )}
       </TelemetryCard>
 
       {/* Specialist Roles & Provider Management */}
@@ -304,4 +526,19 @@ export function AIOrchestrationPage() {
       </div>
     </div>
   );
+}
+
+function componentTone(state: AIComponentState): 'emerald' | 'cyan' | 'amber' | 'slate' | 'violet' {
+  switch (state) {
+    case 'default':
+      return 'emerald';
+    case 'optional':
+      return 'cyan';
+    case 'experimental':
+      return 'amber';
+    case 'unavailable':
+      return 'slate';
+    default:
+      return 'violet';
+  }
 }

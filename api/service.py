@@ -66,11 +66,20 @@ from adapters.shared.ai.orchestration import (
     SpecialistAgentRole,
 )
 from core_engine import DatabaseManager, FindingsPipeline
+from reporting.report_presentation import generate_deterministic_report
 from reporting.reporter import Reporter
 
+from .ai_control import (
+    DEFAULT_PRESET,
+    PRESET_IDS,
+    build_components,
+    preset_config,
+    serving_snapshot,
+)
 from .schemas import (
     AddMissionTaskRequest,
     CreateMissionRequest,
+    GenerateReportRequest,
     IngestHarRequest,
     MissionTransitionRequest,
     RegisterProviderRequest,
@@ -179,6 +188,7 @@ class AILookApplicationService:
         self._perf_registry = ModelPerformanceRegistry()
         self._ai_manager = ModelProviderManager(db_path=self.db_path)
         self._ai_connected = False
+        self._ai_preset: str = DEFAULT_PRESET
         self._ai_lock = asyncio.Lock()
 
     async def startup(self) -> None:
@@ -1201,7 +1211,165 @@ class AILookApplicationService:
                 for s in readiness
             ],
             "specialist_roles": _specialist_role_specs(),
+            "ai_stack": self.ai_stack_status(),
         }
+
+    # ------------------------------------------------------- AI Control Center
+    def ai_stack_status(self) -> Dict[str, Any]:
+        """Return secret-free status of the advisory AI stack in this build."""
+        cfg = preset_config(self._ai_preset)
+        profiles: List[Dict[str, Any]] = []
+        if self._ai_connected:
+            try:
+                for p in self._ai_manager.list_models():
+                    profiles.append({
+                        "name": p.model_id,
+                        "model": p.model_identifier,
+                        "enabled": bool(p.enabled),
+                        "api_key_present": bool(p.secret_id),
+                    })
+            except Exception:
+                profiles = []
+        return {
+            "enrichment": {
+                "enabled": False,
+                "ml_enabled": False,
+                "rag_enabled": False,
+                "rag_source": None,
+                "lookup_mode": cfg["lookup_mode"],
+                "authoritative_decision_maker": "deterministic_verification",
+                "ml_llm_advisory_only": True,
+                "model": {
+                    "available": False,
+                    "loaded": False,
+                    "version": None,
+                    "class_labels": 0,
+                    "cwe_labels": 0,
+                },
+            },
+            "knowledge": {
+                "available": False,
+                "stored_documents": 0,
+                "last_run": None,
+                "index": {"exists": False},
+                "reason": "knowledge_updater_not_integrated",
+            },
+            "llm": {
+                "default_profile": "deterministic",
+                "llm_opt_in": True,
+                "deterministic_fallback": True,
+                "profiles": profiles,
+                "serving": serving_snapshot(self._ai_preset),
+            },
+        }
+
+    def ai_control_center(self) -> Dict[str, Any]:
+        """Return active runtime preset and honest component readiness rows."""
+        cfg = preset_config(self._ai_preset)
+        registered = 0
+        enabled = 0
+        if self._ai_connected:
+            try:
+                models = self._ai_manager.list_models()
+                registered = len(models)
+                enabled = sum(1 for m in models if m.enabled)
+            except Exception:
+                registered = 0
+                enabled = 0
+        return {
+            "active_preset": self._ai_preset,
+            "presets": [preset_config(pid) for pid in PRESET_IDS],
+            "config": {
+                "lookup_mode": cfg["lookup_mode"],
+                "report": cfg["report"],
+                "batch_size": cfg["batch_size"],
+                "batch_note": (
+                    "Serving-side hint for future GPU adapter deployments; "
+                    "batch size does not affect accuracy."
+                ),
+                "multi_agent_enabled": False,
+                "critic_enabled_by_preset": False,
+            },
+            "components": build_components(
+                preset=self._ai_preset,
+                registered_providers=registered,
+                enabled_providers=enabled,
+                license_present=(self.workspace_root / "LICENSE").is_file(),
+            ),
+            "serving": serving_snapshot(self._ai_preset),
+        }
+
+    def apply_ai_preset(self, preset: str) -> Dict[str, Any]:
+        """Update active runtime preset state (never enables experimental agents)."""
+        if preset not in PRESET_IDS:
+            raise ServiceError(400, "UNKNOWN_PRESET", f"Unknown AI preset: {preset}")
+        self._ai_preset = preset
+        cfg = preset_config(preset)
+        self._emit_event(
+            "ai_preset_applied",
+            {"preset": preset, "lookup_mode": cfg["lookup_mode"]},
+        )
+        return self.ai_control_center()
+
+    async def get_finding_enrichment(self, finding_id: str) -> Dict[str, Any]:
+        """Return persisted enrichment for a finding, or honest unavailable status."""
+        listing = await self.list_findings(include_artifacts=True)
+        for item in listing["confirmed_findings"] + listing["unverified_candidates"]:
+            if item.get("id") == finding_id or item.get("fingerprint") == finding_id:
+                existing = item.get("enrichment")
+                if existing:
+                    return {
+                        "finding_id": finding_id,
+                        "enrichment": existing,
+                        "ml_class": item.get("ml_class"),
+                        "ml_confidence": item.get("ml_confidence"),
+                        "source": "persisted",
+                    }
+                return {
+                    "finding_id": finding_id,
+                    "enrichment": None,
+                    "ml_class": item.get("ml_class"),
+                    "ml_confidence": item.get("ml_confidence"),
+                    "source": "unavailable",
+                    "reason": "advisory_enrichment_pipeline_not_integrated",
+                }
+        raise ServiceError(404, "FINDING_NOT_FOUND", f"Finding not found: {finding_id}")
+
+    async def generate_project_report(self, req: GenerateReportRequest) -> Dict[str, Any]:
+        """Generate a bilingual deterministic report with honest serving provenance."""
+        preset_applied: Optional[str] = None
+        if req.preset is not None:
+            self.apply_ai_preset(req.preset)
+            preset_applied = req.preset
+        cfg = preset_config(self._ai_preset)
+        db = DatabaseManager(self.db_path)
+        await db.connect()
+        try:
+            findings = [
+                f.model_dump(mode="json")
+                for f in await db.get_active_findings(req.project_id)
+            ]
+        finally:
+            await db.close()
+        result = generate_deterministic_report(
+            findings,
+            project_id=req.project_id,
+            language=req.language,
+            audience=req.audience,
+            preset=self._ai_preset,
+            preset_applied=preset_applied,
+            preset_cfg=cfg,
+        )
+        self._emit_event(
+            "report_generated",
+            {
+                "project_id": req.project_id,
+                "llm_used": False,
+                "language": req.language,
+                "preset": self._ai_preset,
+            },
+        )
+        return result
 
     async def register_provider(self, req: RegisterProviderRequest) -> Dict[str, Any]:
         async with self._ai_lock:
@@ -1415,8 +1583,8 @@ class AILookApplicationService:
 
     async def export_project_report(self, project_id: str, fmt: str) -> Tuple[str, str, str]:
         clean_fmt = fmt.lower().strip()
-        if clean_fmt not in ("json", "csv", "sarif"):
-            raise ServiceError(400, "UNSUPPORTED_FORMAT", "Supported formats: json, csv, sarif.")
+        if clean_fmt not in ("json", "csv", "sarif", "html"):
+            raise ServiceError(400, "UNSUPPORTED_FORMAT", "Supported formats: json, csv, sarif, html.")
         db = DatabaseManager(self.db_path)
         await db.connect()
         try:
@@ -1435,6 +1603,9 @@ class AILookApplicationService:
             if clean_fmt == "csv":
                 reporter.export_csv(findings, str(tmp_file))
                 return tmp_file.read_text(encoding="utf-8"), "text/csv; charset=utf-8", f"{project_id}.report.csv"
+            if clean_fmt == "html":
+                reporter.export_html(findings, str(tmp_file), title=f"AI Look Report — {project_id}")
+                return tmp_file.read_text(encoding="utf-8"), "text/html; charset=utf-8", f"{project_id}.report.html"
             reporter.export_sarif(findings, str(tmp_file))
             return tmp_file.read_text(encoding="utf-8"), "application/sarif+json", f"{project_id}.sarif.json"
         finally:

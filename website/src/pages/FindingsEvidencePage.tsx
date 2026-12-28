@@ -3,6 +3,7 @@ import { RefreshCw, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import type { CandidateItem, FindingItem } from '../lib/types';
 import { InspectorDrawer } from '../components/shell/InspectorDrawer';
+import { EnrichmentPanel } from '../components/EnrichmentPanel';
 import {
   EmptyState,
   ErrorBanner,
@@ -186,6 +187,7 @@ export function FindingsEvidencePage({ refreshTick }: { refreshTick: number }) {
                     <th className="py-2 pr-3">Severity</th>
                     <th className="py-2 pr-3">Target</th>
                     <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">ML Advisory</th>
                     <th className="py-2">Origin</th>
                   </tr>
                 </thead>
@@ -205,6 +207,9 @@ export function FindingsEvidencePage({ refreshTick }: { refreshTick: number }) {
                       <td className="py-2.5 pr-3"><StatusPill label={f.severity} /></td>
                       <td className="font-mono-num max-w-[300px] truncate py-2.5 pr-3 text-[var(--text-secondary)]">{f.target}</td>
                       <td className="py-2.5 pr-3"><StatusPill label={f.status} /></td>
+                      <td className="font-mono-num py-2.5 pr-3 text-[var(--accent-violet)]">
+                        {f.ml_class ? `${f.ml_class} ${f.ml_confidence != null ? `${(f.ml_confidence * 100).toFixed(0)}%` : ''}` : '—'}
+                      </td>
                       <td className="py-2.5"><OriginBadge origin={f.origin} /></td>
                     </tr>
                   ))}
@@ -294,6 +299,8 @@ export function FindingsEvidencePage({ refreshTick }: { refreshTick: number }) {
                 </p>
               </div>
             ) : null}
+
+            <EnrichmentPanel finding={selected} />
 
             <div>
               <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">

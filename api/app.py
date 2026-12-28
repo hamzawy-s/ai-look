@@ -11,8 +11,10 @@ from fastapi.staticfiles import StaticFiles
 
 from .schemas import (
     AddMissionTaskRequest,
+    ApplyPresetRequest,
     ApproveTaskRequest,
     CreateMissionRequest,
+    GenerateReportRequest,
     IngestHarRequest,
     MissionTransitionRequest,
     RegisterProviderRequest,
@@ -188,6 +190,13 @@ def create_app(
         except ServiceError as err:
             _raise_http(err)
 
+    @app.get("/api/v1/findings/{finding_id}/enrichment")
+    async def finding_enrichment(finding_id: str):
+        try:
+            return await service.get_finding_enrichment(finding_id)
+        except ServiceError as err:
+            _raise_http(err)
+
     @app.post("/api/v1/findings/retest")
     async def retest_findings(req: RetestRequest):
         try:
@@ -208,6 +217,21 @@ def create_app(
     @app.get("/api/v1/ai/overview")
     async def ai_overview():
         return await service.get_ai_overview()
+
+    @app.get("/api/v1/ai/control-center")
+    async def ai_control_center():
+        return service.ai_control_center()
+
+    @app.post("/api/v1/ai/preset")
+    async def apply_ai_preset(req: ApplyPresetRequest):
+        try:
+            return service.apply_ai_preset(req.preset)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/ai/stack")
+    async def ai_stack():
+        return service.ai_stack_status()
 
     @app.post("/api/v1/ai/providers")
     async def register_provider(req: RegisterProviderRequest):
@@ -243,6 +267,13 @@ def create_app(
     @app.get("/api/v1/reports")
     async def list_reports():
         return await service.list_reports()
+
+    @app.post("/api/v1/reports/generate")
+    async def generate_report(req: GenerateReportRequest):
+        try:
+            return await service.generate_project_report(req)
+        except ServiceError as err:
+            _raise_http(err)
 
     @app.get("/api/v1/reports/export/{project_id}")
     async def export_report(project_id: str, format: str = Query(default="json")):
