@@ -1341,6 +1341,11 @@ class AILookApplicationService:
         if req.preset is not None:
             self.apply_ai_preset(req.preset)
             preset_applied = req.preset
+            use_llm_override: Optional[bool] = None
+            llm_profile_override: Optional[str] = None
+        else:
+            use_llm_override = req.use_llm
+            llm_profile_override = req.llm_profile
         cfg = preset_config(self._ai_preset)
         db = DatabaseManager(self.db_path)
         await db.connect()
@@ -1359,6 +1364,8 @@ class AILookApplicationService:
             preset=self._ai_preset,
             preset_applied=preset_applied,
             preset_cfg=cfg,
+            use_llm_override=use_llm_override,
+            llm_profile_override=llm_profile_override,
         )
         self._emit_event(
             "report_generated",

@@ -16,6 +16,35 @@ import {
   TelemetryCard,
 } from '../components/ui/Primitives';
 
+function isValidAIStack(value: unknown): value is AIStackStatus {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  const llm = v.llm as Record<string, unknown> | undefined;
+  return Boolean(
+    v.enrichment &&
+      typeof v.enrichment === 'object' &&
+      v.knowledge &&
+      typeof v.knowledge === 'object' &&
+      llm &&
+      typeof llm === 'object' &&
+      Array.isArray(llm.profiles),
+  );
+}
+
+function isValidControlCenter(value: unknown): value is AIControlCenterResponse {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  const cfg = v.config as Record<string, unknown> | undefined;
+  const rep = cfg?.report as Record<string, unknown> | undefined;
+  return Boolean(
+    typeof v.active_preset === 'string' &&
+      Array.isArray(v.presets) &&
+      Array.isArray(v.components) &&
+      rep &&
+      Array.isArray(rep.chain),
+  );
+}
+
 export function AIOrchestrationPage() {
   const [data, setData] = useState<AIOverviewResponse | null>(null);
   const [stack, setStack] = useState<AIStackStatus | null>(null);
@@ -36,13 +65,14 @@ export function AIOrchestrationPage() {
       const res = await api.aiOverview();
       setData(res);
       try {
-        setStack(await api.aiStack());
+        const st = await api.aiStack();
+        setStack(isValidAIStack(st) ? st : null);
       } catch {
         setStack(null);
       }
       try {
         const cc = await api.aiControlCenter();
-        setControl(cc && Array.isArray(cc.presets) && Array.isArray(cc.components) ? cc : null);
+        setControl(isValidControlCenter(cc) ? cc : null);
       } catch {
         setControl(null);
       }
@@ -61,7 +91,7 @@ export function AIOrchestrationPage() {
     setNotice(null);
     try {
       const res = await api.applyAIPreset(preset);
-      setControl(res);
+      setControl(isValidControlCenter(res) ? res : null);
       setNotice(
         `Preset "${preset}" applied at runtime: lookup=${res.config.lookup_mode}, ` +
           `report chain=${res.config.report.chain.join(' -> ')}, batch=${res.config.batch_size}. ` +

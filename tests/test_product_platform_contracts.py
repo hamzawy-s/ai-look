@@ -250,3 +250,165 @@ def test_config_yaml_valid_and_secret_free():
         assert section in sections
     assert sections["ai"].get("enabled", "").lower() == "false"
     assert sections["scan"].get("respect_scope", "").lower() == "true"
+
+
+@pytest.mark.asyncio
+async def test_report_generation_honors_explicit_use_llm_and_unavailable_profile(client):
+    await _seed_finding(client.db_path, "proj-override", "http://127.0.0.1/item")
+
+    # Under default 'fastest', explicit use_llm=True + llm_profile must honestly
+    # record the skipped unavailable provider instead of silently claiming use_llm=False.
+    r_explicit = await client.post(
+        "/api/v1/reports/generate",
+        headers=CSRF,
+        json={
+            "project_id": "proj-override",
+            "language": "en",
+            "audience": "technical",
+            "use_llm": True,
+            "llm_profile": "groq-qwen",
+        },
+    )
+    assert r_explicit.status_code == 200
+    body = r_explicit.json()
+    assert body["preset"] == "fastest"
+    assert body["preset_applied"] is None
+    assert body["llm_requested"] is True
+    assert body["llm_used"] is False
+    assert body["generator"] == "deterministic-template-fallback"
+    assert body["llm_profile"] == "groq-qwen"
+    assert body["preset_config"]["use_llm"] is True
+    assert body["preset_config"]["chain"] == ["groq-qwen", "deterministic"]
+    assert body["provenance"]["attempts"] == [
+        {
+            "provider": "groq-qwen",
+            "outcome": "skipped",
+            "reason": "live_report_llm_not_integrated",
+            "latency_ms": 0.0,
+        }
+    ]
+    assert body["fallback_reason"] == "groq-qwen:live_report_llm_not_integrated"
+
+    # Under 'balanced', explicit use_llm=False disables LLM attempts.
+    await client.post("/api/v1/ai/preset", json={"preset": "balanced"}, headers=CSRF)
+    r_off = await client.post(
+        "/api/v1/reports/generate",
+        headers=CSRF,
+        json={"project_id": "proj-override", "use_llm": False},
+    )
+    assert r_off.status_code == 200
+    off = r_off.json()
+    assert off["preset"] == "balanced"
+    assert off["llm_requested"] is False
+    assert off["llm_used"] is False
+    assert off["generator"] == "deterministic-template"
+    assert off["provenance"]["attempts"] == []
+    assert off["fallback_reason"] is None
+
+    # Explicit preset='fastest' overrides contradictory use_llm=True + llm_profile.
+    r_preset = await client.post(
+        "/api/v1/reports/generate",
+        headers=CSRF,
+        json={
+            "project_id": "proj-override",
+            "preset": "fastest",
+            "use_llm": True,
+            "llm_profile": "groq-qwen",
+        },
+    )
+    assert r_preset.status_code == 200
+    pr = r_preset.json()
+    assert pr["preset"] == "fastest"
+    assert pr["preset_applied"] == "fastest"
+    assert pr["llm_requested"] is False
+    assert pr["provenance"]["attempts"] == []
+
+
+@pytest.mark.asyncio
+async def test_secret_env_and_provider_keys_never_leak_in_ai_endpoints(client, monkeypatch):
+    groq_secret = "gsk-secret-do-not-leak-99999"
+    qlora_secret = "qlora_secret_pw_77777"
+    vault_secret = "sk-vault-secret-88888"
+    monkeypatch.setenv("GROQ_API_KEY", groq_secret)
+    monkeypatch.setenv("AI_LOOK_QLORA_BASE_URL", f"http://user:{qlora_secret}@127.0.0.1:8001/v1")
+
+    reg = await client.post(
+        "/api/v1/ai/providers",
+        headers=CSRF,
+        json={
+            "model_id": "vault-check",
+            "preset_id": "openai",
+            "model_identifier": "gpt-test",
+            "api_key": vault_secret,
+        },
+    )
+    assert reg.status_code == 200
+    assert vault_secret not in reg.text
+
+    for path in ("/api/v1/ai/control-center", "/api/v1/ai/stack", "/api/v1/ai/overview"):
+        resp = await client.get(path)
+        assert resp.status_code == 200
+        assert groq_secret not in resp.text
+        assert qlora_secret not in resp.text
+        assert vault_secret not in resp.text
+
+    cc = (await client.get("/api/v1/ai/control-center")).json()
+    assert cc["serving"]["groq"]["api_key_present"] is True
+    assert cc["serving"]["groq"]["wired_for_reports"] is False
+    comps = {c["id"]: c for c in cc["components"]}
+    assert comps["groq"]["enabled"] is False
+    assert comps["qlora"]["enabled"] is False
+
+
+def test_html_report_escapes_title_cwe_parameter_and_all_fields(tmp_path: Path):
+    from reporting.reporter import Reporter
+
+    out_path = tmp_path / "escaped.html"
+    finding = Finding(
+        id="f-xss-1",
+        fingerprint="fp-xss-1",
+        type="<img src=x onerror=alert(1)>",
+        target="http://127.0.0.1/?q=<script>alert(2)</script>",
+        parameter='"><svg onload=alert(3)>',
+        method="GET",
+        severity=Severity.HIGH,
+        confidence=0.95,
+        status=FindingStatus.CONFIRMED,
+        observation_status=ObservationStatus.PRESENT,
+        cwe_id="CWE-<79>",
+        source="CONTRACT_TEST",
+        evidence=["raw"],
+        remediation="<iframe src='javascript:alert(4)'></iframe>",
+    )
+    Reporter().export_html([finding], str(out_path), title="<script>alert('title')</script>")
+    content = out_path.read_text(encoding="utf-8")
+    for raw in ("<script>", "<img ", "<svg ", "<iframe ", "CWE-<79>"):
+        assert raw not in content
+    for escaped in (
+        "&lt;script&gt;alert(&#x27;title&#x27;)&lt;/script&gt;",
+        "&lt;img src=x onerror=alert(1)&gt;",
+        "&lt;script&gt;alert(2)&lt;/script&gt;",
+        "&quot;&gt;&lt;svg onload=alert(3)&gt;",
+        "CWE-&lt;79&gt;",
+        "&lt;iframe src=&#x27;javascript:alert(4)&#x27;&gt;&lt;/iframe&gt;",
+    ):
+        assert escaped in content
+
+
+def test_ci_quality_gate_workflow_contract():
+    wf = REPO_ROOT / ".github" / "workflows" / "quality-gate.yml"
+    assert wf.is_file()
+    text = wf.read_text(encoding="utf-8")
+    assert "\t" not in text
+    assert "contents: read" in text
+    assert 'python-version: "3.10"' in text
+    assert "npm ci" in text
+    assert "npx tsc --noEmit" in text
+    assert "npm run build" in text
+    assert "tests/test_web_platform_api.py" in text
+    assert "tests/test_product_platform_contracts.py" in text
+    assert "skipped > 0" in text
+    assert "numPendingTests > 0" in text
+    assert "numTodoTests > 0" in text
+    for forbidden in ("main.py assess", "main.py scan", "docker compose", "test_phase6_", "test_phase16_"):
+        assert forbidden not in text

@@ -73,4 +73,18 @@ Open `http://127.0.0.1:5173/` while `python -m api.server` runs on `127.0.0.1:84
 | `POST` | `/api/v1/reports/generate` | Bilingual (`en`/`ar`) deterministic report generation with provenance |
 | `GET` | `/api/v1/reports/export/{project_id}?format=html` | Escaped self-contained HTML export alongside `json`, `csv`, and `sarif` |
 
-See [`docs/product-status.md`](product-status.md) for the complete status matrix and change log.
+See [`docs/product-status.md`](product-status.md) for the complete status matrix, known environment limitations, and change log.
+
+## Report Precedence & Graceful Degradation
+
+- **`POST /api/v1/reports/generate` precedence:** Explicit `preset` applies the preset and overrides `use_llm`/`llm_profile`. When `preset` is omitted, explicit `use_llm`/`llm_profile` are honored directly (recording honest `skipped` attempts for unavailable providers). When all three are omitted, the active runtime preset default applies (`fastest` on startup).
+- **Optional endpoint degradation:** `AIOrchestrationPage` validates `/api/v1/ai/control-center` and `/api/v1/ai/stack` payload shapes at runtime (`isValidControlCenter`, `isValidAIStack`) so failed or partial responses render fallback notices without disrupting provider management.
+
+## Verification & CI Quality Gate
+
+Automated non-scanning CI is defined in [`.github/workflows/quality-gate.yml`](../.github/workflows/quality-gate.yml) with two independent jobs and strict zero-skip enforcement:
+
+1. **Python 3.10 (`python-quality`):** Installs existing `requirements.txt`, `requirements-dev.txt`, and `requirements-api.txt`, runs `py_compile` and import checks, validates `config.yaml` (stdlib) and documentation links, and executes `tests/test_web_platform_api.py` + `tests/test_product_platform_contracts.py` (failing on any failure, error, or skipped test).
+2. **Frontend (`frontend-quality`, Node.js `22`):** Runs `npm ci`, `npx tsc --noEmit`, `vitest run` (failing on any failure, pending, or todo test), and `npm run build` inside `website/`.
+
+Security scanners, vulnerability probes, and Docker Lab requests are intentionally excluded from this workflow.

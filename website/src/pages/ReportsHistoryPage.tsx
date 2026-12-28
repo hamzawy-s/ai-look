@@ -233,7 +233,7 @@ export function ReportsHistoryPage({ refreshTick }: { refreshTick: number }) {
                 <div>
                   batch_size: {generated.preset_config?.batch_size ?? generated.batch_size ?? generated.provenance?.batch_size ?? '—'} (serving hint)
                 </div>
-                <div>chain: {generated.preset_config?.chain.join(' -> ') || '—'}</div>
+                <div>chain: {(generated.preset_config?.chain || []).join(' -> ') || '—'}</div>
                 <div>fallback: {generated.fallback_reason || generated.provenance?.fallback_reason || 'none'}</div>
               </div>
               {generated.provenance?.attempts?.length ? (
@@ -248,14 +248,14 @@ export function ReportsHistoryPage({ refreshTick }: { refreshTick: number }) {
                 </div>
               ) : null}
               <div className="mt-2 text-[10.5px] text-[var(--text-secondary)]">
-                Citation CWE filter dropped {generated.citation_filter?.dropped.length ?? 0} citation(s)
-                {generated.citation_filter?.dropped.length
-                  ? `: ${generated.citation_filter.dropped
+                Citation CWE filter dropped {(generated.citation_filter?.dropped || []).length} citation(s)
+                {(generated.citation_filter?.dropped || []).length
+                  ? `: ${(generated.citation_filter?.dropped || [])
                       .slice(0, 12)
                       .map((d) => `${d.citation_id || '?'} (${d.reason || 'dropped'})`)
                       .join(', ')}${
-                      generated.citation_filter.dropped.length > 12
-                        ? `, +${generated.citation_filter.dropped.length - 12} more in the API response`
+                      (generated.citation_filter?.dropped || []).length > 12
+                        ? `, +${(generated.citation_filter?.dropped || []).length - 12} more in the API response`
                         : ''
                     }`
                   : ' — no citations evaluated in deterministic mode.'}
@@ -269,16 +269,16 @@ export function ReportsHistoryPage({ refreshTick }: { refreshTick: number }) {
             <h3 className="font-display text-sm font-semibold text-[var(--text-primary)]">{generated.report.title}</h3>
             <p className="text-[var(--text-secondary)]">{generated.report.executive_summary}</p>
             <p className="text-[var(--text-secondary)]">{generated.report.technical_summary}</p>
-            {generated.report.finding_summaries.map((f) => (
+            {(generated.report.finding_summaries || []).map((f) => (
               <div key={f.finding_id} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-3">
                 <div className="font-medium text-[var(--text-primary)]">
                   {f.title} · {f.status} · {f.severity}
                   {f.cwe_id ? ` · ${f.cwe_id}` : ''}
                 </div>
                 <p className="mt-1 text-[var(--text-secondary)]">{f.explanation}</p>
-                {f.citations.length ? (
+                {(f.citations || []).length ? (
                   <div className="font-mono-num mt-1 text-[10px] text-[var(--accent-violet)]">
-                    citations: {f.citations.join(', ')}
+                    citations: {(f.citations || []).join(', ')}
                   </div>
                 ) : null}
               </div>

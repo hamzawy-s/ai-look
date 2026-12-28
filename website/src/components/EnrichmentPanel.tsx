@@ -97,13 +97,13 @@ export function EnrichmentPanel({ finding }: { finding: FindingItem }) {
         ) : null}
         {enrichment.citation_filter ? (
           <div className="mt-1.5 text-[10.5px] text-[var(--text-secondary)]">
-            Citation CWE filter dropped {enrichment.citation_filter.dropped.length} citation(s)
-            {enrichment.citation_filter.dropped.length
-              ? `: ${enrichment.citation_filter.dropped
+            Citation CWE filter dropped {(enrichment.citation_filter.dropped || []).length} citation(s)
+            {(enrichment.citation_filter.dropped || []).length
+              ? `: ${(enrichment.citation_filter.dropped || [])
                   .slice(0, 12)
                   .map((d) => `${d.citation_id || '?'} (${d.reason || 'dropped'})`)
                   .join(', ')}${
-                  enrichment.citation_filter.dropped.length > 12
+                  (enrichment.citation_filter.dropped || []).length > 12
                     ? `, +${enrichment.citation_filter.dropped.length - 12} more`
                     : ''
                 }`

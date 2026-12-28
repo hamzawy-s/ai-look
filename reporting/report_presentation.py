@@ -40,6 +40,8 @@ def generate_deterministic_report(
     preset: str = "fastest",
     preset_applied: Optional[str] = None,
     preset_cfg: Dict[str, Any],
+    use_llm_override: Optional[bool] = None,
+    llm_profile_override: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build a deterministic EN/AR report envelope with honest provenance."""
     started = time.perf_counter()
@@ -52,36 +54,55 @@ def generate_deterministic_report(
     by_type: Counter[str] = Counter(str(f.get("type") or "UNKNOWN") for f in items)
     unique_targets = sorted({str(f.get("target") or "") for f in items if f.get("target")})
 
-    use_llm = bool((preset_cfg.get("report") or {}).get("use_llm"))
+    use_llm = (
+        bool((preset_cfg.get("report") or {}).get("use_llm"))
+        if use_llm_override is None
+        else bool(use_llm_override)
+    )
+    explicit_profile = (llm_profile_override or "").strip() or None
     batch_size = int(preset_cfg.get("batch_size") or 8)
     lookup_mode = str(preset_cfg.get("lookup_mode") or "cache")
-    chain = list((preset_cfg.get("report") or {}).get("chain") or ["deterministic"])
 
     if use_llm:
         generator = "deterministic-template-fallback"
-        llm_profile: Optional[str] = "chain:qlora-qwen25-1.5b>groq-qwen>deterministic"
-        attempts = [
-            {
-                "provider": "qlora-qwen25-1.5b",
-                "outcome": "skipped",
-                "reason": "adapter_absent:not_configured",
-                "latency_ms": 0.0,
-            },
-            {
-                "provider": "groq-qwen",
-                "outcome": "skipped",
-                "reason": "live_report_llm_not_integrated",
-                "latency_ms": 0.0,
-            },
-        ]
-        fallback_reason: Optional[str] = (
-            "qlora-qwen25-1.5b:adapter_absent:not_configured; "
-            "groq-qwen:live_report_llm_not_integrated"
-        )
+        if explicit_profile is not None:
+            llm_profile: Optional[str] = explicit_profile
+            chain = [explicit_profile, "deterministic"]
+            attempts = [
+                {
+                    "provider": explicit_profile,
+                    "outcome": "skipped",
+                    "reason": "live_report_llm_not_integrated",
+                    "latency_ms": 0.0,
+                },
+            ]
+            fallback_reason: Optional[str] = f"{explicit_profile}:live_report_llm_not_integrated"
+        else:
+            llm_profile = "chain:qlora-qwen25-1.5b>groq-qwen>deterministic"
+            chain = list((preset_cfg.get("report") or {}).get("chain") or ["deterministic"])
+            attempts = [
+                {
+                    "provider": "qlora-qwen25-1.5b",
+                    "outcome": "skipped",
+                    "reason": "adapter_absent:not_configured",
+                    "latency_ms": 0.0,
+                },
+                {
+                    "provider": "groq-qwen",
+                    "outcome": "skipped",
+                    "reason": "live_report_llm_not_integrated",
+                    "latency_ms": 0.0,
+                },
+            ]
+            fallback_reason = (
+                "qlora-qwen25-1.5b:adapter_absent:not_configured; "
+                "groq-qwen:live_report_llm_not_integrated"
+            )
         provider = "deterministic"
     else:
         generator = "deterministic-template"
         llm_profile = None
+        chain = ["deterministic"]
         attempts = []
         fallback_reason = None
         provider = "deterministic"
@@ -232,7 +253,11 @@ def generate_deterministic_report(
         "preset_config": {
             "lookup_mode": lookup_mode,
             "use_llm": use_llm,
-            "llm_profile": (preset_cfg.get("report") or {}).get("llm_profile"),
+            "llm_profile": (
+                (explicit_profile if use_llm else None)
+                if (use_llm_override is not None or llm_profile_override is not None)
+                else (preset_cfg.get("report") or {}).get("llm_profile")
+            ),
             "chain": chain,
             "batch_size": batch_size,
         },

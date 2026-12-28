@@ -217,7 +217,10 @@ describe('AI Control Center & Presentation Components', () => {
     expect(await screen.findByText(/preset: highest_accuracy \(applied: highest_accuracy\)/)).toBeInTheDocument();
     expect(screen.getByText(/provider: deterministic/)).toBeInTheDocument();
     expect(screen.getByText(/attempt qlora-qwen25-1.5b: skipped/)).toBeInTheDocument();
-    expect(screen.getByText('ملخص تنفيذي حتمي')).toBeInTheDocument();
+    const arSummary = screen.getByText('ملخص تنفيذي حتمي');
+    expect(arSummary).toBeInTheDocument();
+    expect(arSummary.closest('[dir="rtl"]')).not.toBeNull();
+    expect(screen.getByText('Provenance').closest('[dir="ltr"]')).not.toBeNull();
     const post = calls.find((c) => c.url.includes('/api/v1/reports/generate'));
     expect(JSON.parse(post!.body!)).toMatchObject({
       project_id: 'lab',
@@ -272,5 +275,53 @@ describe('AI Control Center & Presentation Components', () => {
     expect(screen.getByText('sqli')).toBeInTheDocument();
     expect(screen.getByText(/\[cwe-89#0\]/)).toBeInTheDocument();
     expect(screen.getByText(/authoritative fields unchanged: yes/i)).toBeInTheDocument();
+  });
+
+  it('degrades gracefully when optional AI Control Center, AI Stack, and Enrichment endpoints fail or return partial JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/api/v1/ai/overview')) {
+          return new Response(
+            JSON.stringify({
+              authoritative_security_decision: false,
+              default_model_id: null,
+              readiness_slots: [],
+              specialist_roles: [],
+              providers: [],
+              presets: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/api/v1/ai/control-center')) {
+          // Malformed partial payload missing config.report.chain must not crash render.
+          return new Response(JSON.stringify({ presets: [], components: [] }), { status: 200 });
+        }
+        if (url.includes('/api/v1/ai/stack')) {
+          // Empty object payload must not crash render.
+          return new Response(JSON.stringify({}), { status: 200 });
+        }
+        return new Response('unavailable', { status: 500 });
+      }),
+    );
+
+    render(<AIOrchestrationPage />);
+    expect(await screen.findByText(/AI Control Center unavailable \(backend offline\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/AI stack status unavailable/i)).toBeInTheDocument();
+    expect(screen.getByText(/Register Provider Profile/i)).toBeInTheDocument();
+
+    render(
+      <EnrichmentPanel
+        finding={{
+          id: 'f-partial',
+          type: 'SECURITY_MISCONFIGURATION',
+          target: 'http://127.0.0.1/demo',
+          severity: 'LOW',
+          status: 'OPEN',
+        }}
+      />,
+    );
+    expect(await screen.findByText(/Enrichment unavailable:/i)).toBeInTheDocument();
   });
 });
