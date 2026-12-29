@@ -226,6 +226,34 @@ def test_sarif_round_trip_source_hints_and_sandbox_status(tmp_path: Path):
     assert st["authority_contract"]["default_finding_status"] == "OPEN"
 
 
+def test_adapter1_package_exports_and_status_governance():
+    import adapters.adapter1 as a1
+
+    assert a1.ADAPTER1_VERSION == "1.0.0"
+    assert a1.ADAPTER1_STATUS_SCHEMA_VERSION == "adapter1.status.v1"
+    st = a1.adapter1_status()
+    assert st["schema_version"] == "adapter1.status.v1"
+    assert st["version"] == "1.0.0"
+    assert st["acceptance_status"] == "ACCEPTED_WITH_LIMITATIONS"
+    assert st["component_states"]["archive_upload"] == "implemented_verified"
+    assert st["component_states"]["sast_python_ast"] == "implemented_verified"
+    assert st["component_states"]["sast_js_ts_php"] == "partially_implemented"
+    assert st["component_states"]["sast_semgrep_optional"] == "partially_implemented"
+    assert st["component_states"]["sca_pypi_npm_packagist"] == "implemented_verified"
+    assert st["component_states"]["sca_other_ecosystems"] == "unavailable"
+    assert st["component_states"]["sarif_source_hints"] == "implemented_verified"
+    assert st["component_states"]["sandbox"] == "deferred"
+    # API limits in status match single-source constants enforced by api/app.py & api/service.py
+    assert st["api_limits"]["max_upload_bytes"] == a1.ADAPTER1_MAX_UPLOAD_BYTES
+    assert st["api_limits"]["max_files"] == a1.ADAPTER1_API_LIMITS.max_files
+    assert st["api_limits"]["max_file_bytes"] == a1.ADAPTER1_API_LIMITS.max_file_bytes
+    assert st["api_limits"]["max_total_bytes"] == a1.ADAPTER1_API_LIMITS.max_total_bytes
+    assert st["dependencies"]["python_required"] == ">=3.10"
+    assert st["dependencies"]["optional_requirements_file"] == "requirements-adapter1.txt"
+    assert st["dependencies"]["optional_external_tools"][0]["enabled_by_default"] is False
+    assert st["documentation"]["completion_audit"] == "docs/adapter1-completion-audit.md"
+
+
 @pytest.mark.asyncio
 async def test_adapter1_fastapi_endpoints_csrf_limits_and_cleanup(tmp_path: Path):
     import httpx
@@ -247,6 +275,7 @@ async def test_adapter1_fastapi_endpoints_csrf_limits_and_cleanup(tmp_path: Path
             assert st.status_code == 200
             body = st.json()
             assert body["state"] == "ready"
+            assert body["acceptance_status"] == "ACCEPTED_WITH_LIMITATIONS"
             assert body["sandbox"]["available"] is False
             assert body["authority_contract"]["authoritative_confirmation"] is False
             assert "api_key" not in st.text.lower()
@@ -259,6 +288,31 @@ async def test_adapter1_fastapi_endpoints_csrf_limits_and_cleanup(tmp_path: Path
             )
             assert no_csrf.status_code == 403
 
+            # 2b. RBAC viewer role denied (403) & invalid role rejected (400)
+            viewer_res = await client.post(
+                "/api/v1/adapter1/analyze-archive",
+                content=b"PK\x05\x06" + b"\x00" * 18,
+                headers={**csrf, "X-AILook-Role": "viewer"},
+            )
+            assert viewer_res.status_code == 403
+            assert viewer_res.json()["error"]["code"] == "PERMISSION_DENIED"
+            bad_role = await client.post(
+                "/api/v1/adapter1/analyze-archive",
+                content=b"PK\x05\x06" + b"\x00" * 18,
+                headers={**csrf, "X-AILook-Role": "superroot"},
+            )
+            assert bad_role.status_code == 400
+            assert bad_role.json()["error"]["code"] == "INVALID_ROLE"
+
+            # 2c. Invalid workspace_id rejected (400)
+            bad_ws = await client.post(
+                "/api/v1/adapter1/analyze-archive?workspace_id=../escape",
+                content=b"PK\x05\x06" + b"\x00" * 18,
+                headers=csrf,
+            )
+            assert bad_ws.status_code == 400
+            assert bad_ws.json()["error"]["code"] == "INVALID_WORKSPACE_ID"
+
             # 3. Arbitrary path parameter rejected (400)
             bad_param = await client.post(
                 "/api/v1/adapter1/analyze-archive?source_path=C:/Windows",
@@ -267,6 +321,15 @@ async def test_adapter1_fastapi_endpoints_csrf_limits_and_cleanup(tmp_path: Path
             )
             assert bad_param.status_code == 400
             assert bad_param.json()["error"]["code"] == "ARBITRARY_PATH_FORBIDDEN"
+
+            # 3b. Corrupt non-ZIP body rejected cleanly (400)
+            corrupt = await client.post(
+                "/api/v1/adapter1/analyze-archive",
+                content=b"not-a-valid-zip-stream",
+                headers=csrf,
+            )
+            assert corrupt.status_code == 400
+            assert corrupt.json()["error"]["code"] == "INVALID_ARCHIVE"
 
             # 4. Oversize stream rejected (413)
             big = await client.post(
@@ -286,7 +349,7 @@ async def test_adapter1_fastapi_endpoints_csrf_limits_and_cleanup(tmp_path: Path
             assert bad_zip.status_code == 400
             assert bad_zip.json()["error"]["code"] == "PATH_TRAVERSAL"
 
-            # 6. Valid ZIP returns OPEN findings, SARIF 2.1.0, and leaves zero temp dirs
+            # 6. Valid ZIP with analyst role, workspace_id, SARIF & SourceHintBundle projection
             good_zip = _write_zip(
                 tmp_path / "good.zip",
                 {
@@ -295,14 +358,17 @@ async def test_adapter1_fastapi_endpoints_csrf_limits_and_cleanup(tmp_path: Path
                 },
             )
             ok = await client.post(
-                "/api/v1/adapter1/analyze-archive?modes=sast,sca&include_sarif=true",
+                "/api/v1/adapter1/analyze-archive?modes=sast,sca&include_sarif=true&include_source_hints=true&workspace_id=ws-a1",
                 content=good_zip.read_bytes(),
-                headers=csrf,
+                headers={**csrf, "X-AILook-Role": "analyst"},
             )
             assert ok.status_code == 200
             res = ok.json()
             assert res["finding_count"] >= 1
             assert res["sarif"]["version"] == "2.1.0"
+            assert res["source_hints"]["bundle_id"] == "adapter1-static-hints"
+            assert res["source_hints"]["hint_count"] == res["finding_count"]
+            assert res["provenance"]["workspace_id"] == "ws-a1"
             assert res["provenance"]["target_code_executed"] is False
             assert res["provenance"]["authoritative_confirmation"] is False
             assert all(f["status"] == "OPEN" and f["requires_human_review"] for f in res["findings"])

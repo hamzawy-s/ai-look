@@ -44,18 +44,29 @@ export function CommandCenterPage({
   const counts = overview?.counts;
   const hasRunning = (overview?.counts.missions_active ?? 0) > 0 || (health?.active_background_jobs ?? 0) > 0;
   const [a1Status, setA1Status] = useState<Adapter1StatusResponse | null>(null);
+  const [a1Loading, setA1Loading] = useState(true);
+  const [a1Error, setA1Error] = useState<string | null>(null);
   const [a3Status, setA3Status] = useState<Adapter3StatusResponse | null>(null);
   const [govStatus, setGovStatus] = useState<GovernanceStatusResponse | null>(null);
 
   useEffect(() => {
     let active = true;
+    setA1Loading(true);
+    setA1Error(null);
     api
       .adapter1Status()
       .then((res) => {
-        if (active) setA1Status(res);
+        if (active) {
+          setA1Status(res);
+          setA1Loading(false);
+        }
       })
-      .catch(() => {
-        if (active) setA1Status(null);
+      .catch((err: unknown) => {
+        if (active) {
+          setA1Status(null);
+          setA1Error(err instanceof Error ? err.message : 'Status endpoint unavailable');
+          setA1Loading(false);
+        }
       });
     api
       .adapter3Status()
@@ -249,15 +260,65 @@ export function CommandCenterPage({
               </div>
               <p className="mt-2 text-xs text-[var(--text-secondary)]">
                 {a.id === 'adapter1'
-                  ? a1Status?.sast && a1Status?.sandbox
-                    ? `Canonical SAST (${a1Status.sast.builtin_engine}), SCA & hardened ZIP upload ready. Sandbox: ${a1Status.sandbox.available ? 'ready' : 'unavailable'}. Advisory OPEN findings only.`
-                    : 'SAST, SCA & isolated pre-deployment checks. Kept architecturally separate from Adapter 2.'
+                  ? a1Loading
+                    ? 'Loading Adapter 1 readiness status...'
+                    : a1Error
+                      ? `Adapter 1 status unavailable (${a1Error}). No capabilities assumed ready.`
+                      : a1Status?.sast && a1Status?.sandbox
+                        ? `Canonical SAST (${a1Status.sast.builtin_engine}), SCA & hardened ZIP upload ready. Sandbox: ${a1Status.sandbox.available ? 'ready' : 'deferred / unavailable'}. Advisory OPEN findings only.`
+                        : 'SAST, SCA & isolated pre-deployment checks. Kept architecturally separate from Adapter 2.'
                   : a.id === 'adapter2'
                     ? 'Active local engine wired to Missions, DAG Tasks, App State Graph, Verifiers, and Core Findings.'
                     : a3Status?.m1_implemented
                       ? 'M1 foundation ready (persistent SQLite schedules & historical regression bookkeeping). M2–M4 pending; does not execute scans.'
                       : 'M1 foundation (schedules & historical bookkeeping) / M2–M4 pending. Kept outside Adapter 2.'}
               </p>
+              {a.id === 'adapter1' && !a1Loading && !a1Error && a1Status?.sast && a1Status?.sandbox ? (
+                <div className="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-2.5 text-[10.5px]">
+                  {a1Status.acceptance_status ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[var(--text-muted)]">Acceptance</span>
+                      <StatusPill
+                        label={a1Status.acceptance_status.replace(/_/g, ' ')}
+                        tone={a1Status.acceptance_status === 'ACCEPTED' ? 'emerald' : 'amber'}
+                      />
+                    </div>
+                  ) : null}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-muted)]">Python AST SAST</span>
+                    <span className="font-mono-num text-[var(--accent-emerald)]">{a1Status.sast.builtin_engine}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-muted)]">JS/TS/PHP checks</span>
+                    <span className="font-mono-num text-[var(--accent-amber)]">limited (intra-line)</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-muted)]">Semgrep (optional)</span>
+                    <span className="font-mono-num text-[var(--text-secondary)]">
+                      {a1Status.sast.semgrep_optional?.binary_available ? 'installed · off by default' : 'not installed · off by default'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-muted)]">SCA (PyPI / npm / PHP)</span>
+                    <span className="font-mono-num text-[var(--accent-emerald)]">ready</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-muted)]">SCA (Go/Rust/Java/Ruby/.NET)</span>
+                    <span className="font-mono-num text-[var(--text-muted)]">unavailable</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--text-muted)]">DockerSandbox</span>
+                    <span className="font-mono-num text-[var(--accent-amber)]">
+                      {a1Status.sandbox.available ? 'ready' : 'deferred / unavailable'}
+                    </span>
+                  </div>
+                  {a1Status.documentation?.completion_audit ? (
+                    <div className="pt-1 font-mono-num text-[9.5px] text-[var(--text-muted)]">
+                      Audit: {a1Status.documentation.completion_audit}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </TelemetryCard>
           ))}
         </div>

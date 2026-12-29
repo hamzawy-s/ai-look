@@ -297,4 +297,74 @@ describe('AI Look Web Platform', () => {
     });
     expect(screen.getByRole('button', { name: /Retry Connection/i })).toBeInTheDocument();
   });
+
+  it('renders honest Adapter 1 subcomponent readiness, deferred sandbox, and unavailable SCA ecosystems', async () => {
+    const baseFetch = globalThis.fetch as ReturnType<typeof vi.fn>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/api/v1/adapter1/status')) {
+          return new Response(
+            JSON.stringify({
+              component: 'adapter1',
+              schema_version: 'adapter1.status.v1',
+              version: '1.0.0',
+              state: 'ready',
+              acceptance_status: 'ACCEPTED_WITH_LIMITATIONS',
+              sast: {
+                canonical_module: 'adapters/adapter1/sast.py',
+                builtin_engine: 'ready',
+                semgrep_optional: {
+                  enabled_by_default: false,
+                  binary_available: false,
+                  license: 'LGPL-2.1',
+                },
+              },
+              sca: {
+                canonical_module: 'adapters/adapter1/deps.py',
+                supported_ecosystems: ['PyPI', 'npm', 'Packagist'],
+                unsupported_ecosystems: ['Go', 'Rust', 'Java/JVM', 'Ruby', '.NET'],
+              },
+              upload: { canonical_module: 'adapters/adapter1/upload.py', state: 'ready' },
+              sandbox: { available: false, state: 'unavailable', reason: 'not_implemented' },
+              authority_contract: {
+                authoritative_confirmation: false,
+                default_finding_status: 'OPEN',
+                requires_human_review: true,
+              },
+              documentation: { completion_audit: 'docs/adapter1-completion-audit.md' },
+            }),
+            { status: 200 },
+          );
+        }
+        return baseFetch(url, init);
+      }),
+    );
+    render(<App />);
+    expect(await screen.findByText('ACCEPTED WITH LIMITATIONS')).toBeInTheDocument();
+    expect(screen.getByText('limited (intra-line)')).toBeInTheDocument();
+    expect(screen.getByText('not installed · off by default')).toBeInTheDocument();
+    expect(screen.getByText('deferred / unavailable')).toBeInTheDocument();
+    expect(screen.getByText(/SCA \(Go\/Rust\/Java\/Ruby\/\.NET\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/docs\/adapter1-completion-audit\.md/i)).toBeInTheDocument();
+  });
+
+  it('shows explicit unavailable state when Adapter 1 status endpoint fails', async () => {
+    const baseFetch = globalThis.fetch as ReturnType<typeof vi.fn>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/api/v1/adapter1/status')) {
+          return new Response(
+            JSON.stringify({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Adapter 1 status offline' } }),
+            { status: 503 },
+          );
+        }
+        return baseFetch(url, init);
+      }),
+    );
+    render(<App />);
+    expect(await screen.findByText(/Adapter 1 status unavailable/i)).toBeInTheDocument();
+    expect(screen.getByText(/No capabilities assumed ready\./i)).toBeInTheDocument();
+  });
 });

@@ -1824,32 +1824,50 @@ class AILookApplicationService:
         *,
         modes: Sequence[str] = ("sast", "sca"),
         include_sarif: bool = False,
+        include_source_hints: bool = False,
+        workspace_id: str = "default",
     ) -> Dict[str, Any]:
-        from adapters.adapter1.bridge import analyze_zip_archive
+        import logging
+        from adapters.adapter1.bridge import ADAPTER1_API_LIMITS, analyze_zip_archive
         from adapters.adapter1.deps import LocalAdvisoryProvider
-        from adapters.adapter1.upload import UploadLimits, UploadValidationError
+        from adapters.adapter1.upload import UploadValidationError
 
-        ws_root = self.workspace_root / ".tmp" / "adapter1-ws"
+        log = logging.getLogger("ai_look.adapter1")
+        ws_parent = self.workspace_root / ".tmp" / "adapter1-ws"
+        ws_root = ws_parent / workspace_id
         ws_root.mkdir(parents=True, exist_ok=True)
-        limits = UploadLimits(
-            max_files=2000,
-            max_file_bytes=5 * 1024 * 1024,
-            max_total_bytes=50 * 1024 * 1024,
-            max_depth=16,
-            max_compression_ratio=100.0,
-        )
         try:
             result = analyze_zip_archive(
                 zip_path,
-                limits=limits,
+                limits=ADAPTER1_API_LIMITS,
                 temp_root=ws_root,
                 modes=modes,
                 sca_provider=LocalAdvisoryProvider(),
                 enable_semgrep=False,
                 include_sarif=include_sarif,
+                include_source_hints=include_source_hints,
+                workspace_id=workspace_id,
             )
         except UploadValidationError as exc:
+            log.warning(
+                "adapter1 archive rejected workspace_id=%s code=%s",
+                workspace_id,
+                exc.code,
+            )
             raise ServiceError(400, exc.code, exc.message)
+        finally:
+            # Remove workspace-scoped temp directory when empty so zero leftovers remain
+            try:
+                if ws_root.exists() and not any(ws_root.iterdir()):
+                    ws_root.rmdir()
+            except OSError:
+                pass
+        log.info(
+            "adapter1 archive analyzed workspace_id=%s modes=%s findings=%d",
+            workspace_id,
+            ",".join(result["modes"]),
+            result["finding_count"],
+        )
         return {
             **result,
             "findings": [f.model_dump(mode="json") for f in result["findings"]],

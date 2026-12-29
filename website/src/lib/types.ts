@@ -750,24 +750,68 @@ export interface ExternalProviderBenchmarkResponse {
 
 export interface Adapter1StatusResponse {
   component: string;
+  schema_version?: string;
+  version?: string;
   state: string;
+  acceptance_status?: string;
+  component_states?: {
+    archive_upload?: string;
+    sast_python_ast?: string;
+    sast_js_ts_php?: string;
+    sast_semgrep_optional?: string;
+    sca_pypi_npm_packagist?: string;
+    sca_other_ecosystems?: string;
+    sarif_source_hints?: string;
+    sandbox?: string;
+  };
   sast: {
     canonical_module: string;
     builtin_engine: string;
+    supported_languages?: Record<string, string>;
     semgrep_optional: {
       enabled_by_default: boolean;
       binary_available: boolean;
       license: string;
+      install_hint?: string;
     };
   };
   sca: {
     canonical_module: string;
     supported_ecosystems: string[];
     unsupported_ecosystems: string[];
+    osv_bridge?: string;
+    offline_provider?: string;
   };
   upload: {
     canonical_module: string;
     state: string;
+  };
+  api_limits?: {
+    max_upload_bytes: number;
+    max_files: number;
+    max_file_bytes: number;
+    max_total_bytes: number;
+    max_depth: number;
+    max_compression_ratio: number;
+  };
+  dependencies?: {
+    python_required: string;
+    core_runtime: string[];
+    toml_parser: string;
+    optional_requirements_file: string;
+    optional_external_tools: Array<{
+      name: string;
+      version: string;
+      license: string;
+      enabled_by_default: boolean;
+      binary_available: boolean;
+      failure_behavior: string;
+    }>;
+    platform_notes?: string[];
+  };
+  documentation?: {
+    architecture?: string;
+    completion_audit?: string;
   };
   sandbox: {
     available: boolean;
@@ -778,6 +822,7 @@ export interface Adapter1StatusResponse {
     authoritative_confirmation: boolean;
     default_finding_status: string;
     requires_human_review: boolean;
+    target_code_executed?: boolean;
   };
 }
 
