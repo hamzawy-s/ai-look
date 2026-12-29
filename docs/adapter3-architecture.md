@@ -1,24 +1,23 @@
-# Adapter 3 Architecture & Readiness Specification — Continuous Security Partner
+# Adapter 3 Architecture & Milestone Roadmap — Continuous Security Partner
 
 > [!IMPORTANT]
-> **Status: Architecture & Typed Contracts Only — NOT Implemented as a Live Runtime.**
-> Existing starter files (`adapters/adapter3/scheduler.py`, `adapters/adapter3/regression.py`, `adapters/adapter3/sdk/monitoring.js`, `notification/event_bus.py`) remain intentionally minimal stubs. Only the typed Pydantic contracts in [`adapters/adapter3/contracts.py`](../adapters/adapter3/contracts.py) and their unit tests are implemented in this phase.
+> **Status: M1 Foundation Implemented & Tested — M2, M3, and M4 NOT Implemented.**
+> - **Implemented (M1):** Persistent SQLite schedule store ([`adapters/adapter3/store.py`](../adapters/adapter3/store.py)), scheduler bookkeeping ([`adapters/adapter3/scheduler.py`](../adapters/adapter3/scheduler.py)), historical regression comparison & snapshot persistence ([`adapters/adapter3/regression.py`](../adapters/adapter3/regression.py)), typed contracts ([`adapters/adapter3/contracts.py`](../adapters/adapter3/contracts.py)), and CSRF-protected M1 FastAPI routes (`/api/v1/adapter3/*`).
+> - **Not Implemented:** Automated scan execution, persistent Event Bus outbox (`notification/event_bus.py` remains an in-memory starter), live Monitoring SDK collector (`adapters/adapter3/sdk/monitoring.js` remains a zero-network starter), and full continuous reporting UI.
 
 ## 1. Component Boundaries
 
-Adapter 3 coordinates continuous, authorized security hygiene across four decoupled components without ever taking over Core Engine or Adapter 2 authority:
-
 ```mermaid
 flowchart LR
-  S["Scheduler\n(periodic/event triggers)"] -->|"verified scope ref"| A1["Adapter 1 (SAST/SCA)"]
-  S -->|"verified scope ref"| A2["Adapter 2 (DAST)"]
+  S["M1: Scheduler Store\n(bookkeeping ONLY)"] -->|"future M2/M4 trigger"| A1["Adapter 1 (SAST/SCA)"]
+  S -->|"future M2/M4 trigger"| A2["Adapter 2 (DAST)"]
   A1 --> C["Core Engine\n(authoritative Finding & lifecycle)"]
   A2 --> C
-  C --> R["Regression Engine\n(NEW/PERSISTENT/RESOLVED/\nREOPENED/UNOBSERVED)"]
-  M["Monitoring SDK\n(<5 KB, opt-in + consent)"] -->|"allowlisted telemetry"| E["Event Bus\n(idempotent, tenant-scoped)"]
-  R --> E
-  S --> E
-  E --> AI["AI Intelligence\n(advisory EN/AR reporting)"]
+  C --> R["M1: Historical Regression Engine\n(NOT_TESTED -> UNOBSERVED)"]
+  M["M3: Monitoring SDK\n(<5 KB, opt-in + consent)"] -.->|"planned"| E["M2: Event Bus Outbox\n(idempotent, tenant-scoped)"]
+  R -.->|"M2"| E
+  S -.->|"M2"| E
+  E -.->|"M4"| AI["AI Intelligence\n(advisory EN/AR reporting)"]
 ```
 
 | Boundary | Owner | Rule |
@@ -26,78 +25,50 @@ flowchart LR
 | Finding identity, fingerprinting, severity, CWE, status | **Core Engine** (`core_engine.py`) | Sole authoritative store; Adapter 3 never mutates findings directly. |
 | Static code & dependency evidence | **Adapter 1** (`adapters/adapter1/`) | Emits `OPEN` findings + SARIF 2.1.0. |
 | Dynamic verification & scope enforcement | **Adapter 2** (`adapters/adapter2/`) | Enforces `ScopeEngine` and `ObservationStatus`. |
-| Scheduling, regression diffs, monitoring telemetry, events | **Adapter 3** (`adapters/adapter3/`) | Coordinates workflows; never bypasses scope or human review. |
+| Scheduling bookkeeping & historical comparison | **Adapter 3 M1** (`adapters/adapter3/`) | Reuses shared SQLite `data/lifecycle.db` (no second DB service); never runs scanners. |
 
-## 2. Versioned Event Schemas
+## 2. M1 Completed Surface
 
-Implemented in `adapters/adapter3/contracts.py::EventEnvelope` and `DeliveryReceipt`:
+- **Schema & reversible migrations:** `adapter3_schema_migrations` tracks v1 tables (`adapter3_schedules`, `adapter3_schedule_executions`, `adapter3_regression_snapshots`, `adapter3_audit_log`) with transactional `migrate_up(1)` / `migrate_down(0)`.
+- **Historical lifecycle invariant:** `classify_historical_observation()` separates all 7 states (`NEWLY_OBSERVED`, `PREVIOUSLY_OBSERVED`, `UNCHANGED`, `NO_LONGER_OBSERVED`, `AUTHORITATIVELY_RESOLVED`, `AUTHORITATIVELY_REOPENED`, `NOT_TESTED`). Missing observations and `ObservationStatus.NOT_TESTED` **never** become `RESOLVED` (even if `upstream_status=FIXED`), and `ABSENT` without `authoritative_upstream=True` stays `NO_LONGER_OBSERVED`.
+- **Supported M1 API routes:**
+  - `GET /api/v1/adapter3/status`
+  - `GET/POST /api/v1/adapter3/schedules`, `GET/PATCH /api/v1/adapter3/schedules/{id}`, `POST /api/v1/adapter3/schedules/{id}/cancel`
+  - `GET/POST /api/v1/adapter3/schedules/{id}/executions` *(bookkeeping only)*
+  - `POST /api/v1/adapter3/regressions/compare`, `GET /api/v1/adapter3/regressions/snapshots[/{id}]`
+  - `GET /api/v1/adapter3/audit`
 
-- `schema_version`: `"ailook.adapter3.event.v1"`
-- `event_id`: unique UUID/opaque identifier
-- `occurred_at`: UTC ISO-8601 timestamp
-- `tenant_id` & `workspace_id`: mandatory tenant/workspace scoping (no cross-tenant leakage)
-- `event_type`: namespaced event string (e.g., `schedule.triggered`, `regression.classified`, `monitoring.client_error`)
-- `idempotency_key`: deterministic dedup key preventing duplicate delivery side effects
-- `correlation_id`: optional trace linkage across scheduler → assessment → regression → report
-- `DeliveryReceipt`: tracks `delivery_status` (`PENDING`, `DELIVERED`, `RETRYING`, `DEAD_LETTER`), `attempt_count`, `last_error` (scrubbed), and `delivered_at`
+## 3. Remaining Milestones (NOT Implemented)
 
-## 3. Scheduler Contracts
+### M2 — Event Bus Persistence & Delivery Contracts
+- **Component boundaries:** Replace in-memory `notification/event_bus.py` starter with a persistent transactional outbox + consumer delivery worker; never bypass tenant scoping.
+- **Dependencies:** Shared `aiosqlite` DB (`Adapter3Store` migration v2), `EventEnvelope` & `DeliveryReceipt` contracts in `adapters/adapter3/contracts.py`.
+- **Data ownership:** Adapter 3 owns `adapter3_outbox_events` and `adapter3_delivery_receipts` (append-only event payloads + retry state).
+- **Privacy requirements:** Scrub secrets/credentials/PII before persisting event payloads; enforce `(tenant_id, workspace_id)` isolation on every consumer subscription and read query.
+- **API contracts (planned):** `GET /api/v1/adapter3/events`, `GET /api/v1/adapter3/events/{id}/receipts`, `POST /api/v1/adapter3/events/{id}/replay` (CSRF-protected, operator-only).
+- **Test requirements:** Duplicate `idempotency_key` yields single consumer effect; exponential backoff retry transitions `PENDING -> RETRYING -> DEAD_LETTER`; cross-tenant consumer read rejected; migration v2 up/down clean.
+- **Acceptance criteria:** Zero lost events across simulated restart; dead-letter inspection works; zero cross-tenant leakage; zero skips in CI.
 
-Implemented in `ScheduleDefinition` and `ScheduleExecutionRecord`:
+### M3 — Monitoring SDK Specification & Privacy Governance
+- **Component boundaries:** Build opt-in browser telemetry collector separate from Core Engine and scanners; starter `adapters/adapter3/sdk/monitoring.js` remains zero-network until explicitly enabled.
+- **Dependencies:** M2 Event Bus ingress, `MonitoringSDKConfig`, `MonitoringTelemetryEvent`, `PrivacyRetentionPolicy`, legal/privacy sign-off.
+- **Data ownership:** Tenant-isolated telemetry store with automatic TTL purge (`30 days` default) and workspace-scoped deletion endpoint.
+- **Privacy requirements:** `enabled=False` default; requires `consent_granted=True` + HTTPS (or loopback dev); minified bundle `<= 5,120 bytes`; strict allowlist (`js_error`, `csp_violation`, `http_status_anomaly`, `performance_vital`); fail-closed rejection of `password`, `token`, `authorization`, `cookie`, `ssn`, `form_value`, `request_body`, `response_body`, `email`, `phone`, `ip_address`.
+- **API contracts (planned):** `POST /api/v1/adapter3/telemetry` (consent-token gated, rate-limited), `DELETE /api/v1/adapter3/telemetry` (workspace purge).
+- **Test requirements:** Minified bundle size gate `<= 5,120 B`, forbidden-key fuzz rejection, opt-out kill-switch discards buffered events, TTL retention purge test.
+- **Acceptance criteria:** Zero network activity by default; zero PII/secret leakage; bundle under 5 KB; opt-out verified.
 
-- **Mandatory authorization binding:** Every schedule MUST reference a `scope_ref` and `workspace_id` + `tenant_id`. Schedules without explicit scope authorization fail validation.
-- **Duplicate prevention:** `ScheduleDefinition.dedup_key()` computes a deterministic SHA-256 key over `(tenant_id, workspace_id, target_ref, trigger_type, cadence_expr, sorted_adapters)`.
-- **Overlap policy:** Explicit `SKIP`, `QUEUE`, or `CANCEL_PREVIOUS` (default `SKIP` to prevent runaway concurrent runs).
-- **Trigger provenance:** Tracks `created_by`, `trigger_type` (`CRON`, `INTERVAL`, `EVENT`, `MANUAL`), and execution state transitions.
+### M4 — Full Product Integration & Lifecycle Reporting
+- **Component boundaries:** Connect approved schedules (M1), Event Bus (M2), and telemetry (M3) into React Continuous Security views and bilingual EN/AR lifecycle reports (advisory AI explanations via existing QLoRA v1 / deterministic templates only).
+- **Dependencies:** M1, M2, M3 accepted; separate authorization required before wiring automated Adapter 1/Adapter 2 execution triggers.
+- **Data ownership:** Read-only projections over Core Engine findings + Adapter 3 historical snapshots; Core remains sole authoritative store.
+- **Privacy requirements:** Tenant-scoped exports, HTML escaping on all untrusted fields, zero credential exposure in API or reports.
+- **API contracts (planned):** `GET /api/v1/adapter3/overview`, `POST /api/v1/adapter3/reports/lifecycle` (bilingual EN/AR).
+- **Test requirements:** End-to-end mocked workflow tests (schedule -> recorded run -> regression snapshot -> event delivery -> report export), React Vitest checks with graceful degradation, HTML XSS escaping checks.
+- **Acceptance criteria:** Operator can manage schedules, inspect historical trends and `UNOBSERVED`/`NOT_TESTED` gaps accurately, and export escaped EN/AR lifecycle reports with zero skips in CI.
 
-## 4. Regression Lifecycle Contract
+## 4. Open Decisions Required Before M2–M4
 
-Implemented in `RegressionState` and `classify_regression_transition(previous_status, current_observation, current_status)`:
-
-| Previous Status | Current `ObservationStatus` | Current Status | Classified `RegressionState` |
-|---|---|---|---|
-| *(none / absent)* | `PRESENT` | `OPEN`/`CONFIRMED` | `NEW` |
-| `OPEN`/`CONFIRMED`/`REOPENED` | `PRESENT` | `OPEN`/`CONFIRMED`/`REOPENED` | `PERSISTENT` |
-| `OPEN`/`CONFIRMED`/`REOPENED` | `ABSENT` *(test actually executed!)* | `FIXED`/`CLOSED` or `None` | `RESOLVED` |
-| `FIXED`/`CLOSED` | `PRESENT` | `OPEN`/`CONFIRMED`/`REOPENED` | `REOPENED` |
-| **ANY** | **`NOT_TESTED`** *(missing observation!)* | **ANY** | **`UNOBSERVED`** *(NEVER `RESOLVED`!)* |
-
-> [!CAUTION]
-> Missing observations (`ObservationStatus.NOT_TESTED`) or skipped coverage MUST NEVER be classified as `RESOLVED` or `FIXED`.
-
-## 5. Monitoring SDK Specification
-
-The starter `adapters/adapter3/sdk/monitoring.js` intentionally performs **zero network requests**. Any future live implementation must satisfy `MonitoringSDKConfig` and `MonitoringTelemetryEvent`:
-
-- **Bundle budget:** minified production bundle `<= 5,120 bytes` (`5 KB`).
-- **Explicit opt-in:** `enabled=False` by default. Enabling requires BOTH `consent_granted=True` AND a valid HTTPS `endpoint_url` (loopback HTTP allowed for local dev only).
-- **Opt-out kill switch:** disabling immediately halts queueing and discards unsent buffered events.
-- **Event versioning & allowlist:** strictly typed event names (`js_error`, `csp_violation`, `http_status_anomaly`, `performance_vital`).
-- **Forbidden fields (fail-closed validation):** `password`, `passwd`, `secret`, `token`, `api_key`, `authorization`, `cookie`, `set-cookie`, `ssn`, `credit_card`, `form_value`, `request_body`, `response_body`, `email`, `phone`, `ip_address`.
-
-## 6. Privacy & Data-Retention Contract
-
-Implemented in `PrivacyRetentionPolicy`:
-
-- **Strict tenant isolation:** event bus consumers and regression queries must scope by `(tenant_id, workspace_id)`.
-- **Redaction boundary:** secrets and PII are stripped/rejected at SDK ingress and before Event Bus publication.
-- **Default retention bounds:** telemetry events `30 days`, schedule execution logs `90 days`, regression diff summaries `365 days`, dead-letter receipts `14 days` (configurable downward by operator policy).
-- **Export & deletion:** workspace-scoped purge must delete telemetry, schedules, and delivery receipts while preserving anonymized audit log counts if required.
-
-## 7. Integration Dependency Map
-
-| Adapter 3 Component | Depends On | Blocks / Prerequisite |
-|---|---|---|
-| Persistent Scheduler | Core DB manager (`aiosqlite`), `ScopeEngine` auth ref | Job store table + leader lock for multi-worker safety |
-| Regression Engine | `core_engine.Finding`, `ObservationStatus`, Coverage ledger | Approved historical scan snapshot contract |
-| Event Bus | Persistent outbox table + retry worker | Replace in-memory `notification/event_bus.py` starter |
-| Monitoring SDK | Operator collector endpoint + consent banner/policy | Legal/privacy review + rate-limited HTTPS ingress |
-
-## 8. Implementation Roadmap
-
-| Milestone | Scope | Exit Gate |
-|---|---|---|
-| **M1 (First Implementation Milestone)** | Persistent SQLite schedule store + Core-backed Regression Diff Engine enforcing `classify_regression_transition()` `NOT_TESTED -> UNOBSERVED` invariant. | 100% deterministic regression tests against synthetic Core histories; zero scope bypass. |
-| **M2** | Persistent Event Bus outbox with idempotency keys, exponential backoff retries, dead-letter queue, and tenant-isolation tests. | Duplicate publish produces single consumer effect; cross-tenant read rejected. |
-| **M3** | FastAPI read/write routes (CSRF-protected) + React UI Continuous Security view showing schedules, regressions, and delivery health. | Zero-skip API & Vitest checks; truthful empty/unavailable states. |
-| **M4** | Opt-in `<5 KB` Monitoring SDK collector with consent token, strict key allowlist, PII scrubber, and retention purge job. | Bundle size check `<= 5,120 B`, zero forbidden-field leakage, opt-out test passes. |
+1. Confirm multi-tenant authentication model (single local operator vs RBAC/OIDC tokens) before exposing M2/M3 externally.
+2. Confirm legal/privacy consent language and telemetry retention TTLs before activating M3 Monitoring SDK.
+3. Explicitly authorize whether/when Adapter 3 schedules may invoke Adapter 1 or Adapter 2 runs automatically (kept disabled in M1).

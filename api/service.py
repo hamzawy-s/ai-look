@@ -213,6 +213,11 @@ class AILookApplicationService:
         lstore = AssessmentLedgerStore(self.db_path)
         await lstore.connect()
         await lstore.close()
+        from adapters.adapter3.store import Adapter3Store
+
+        a3store = Adapter3Store(self.db_path)
+        await a3store.connect()
+        await a3store.close()
         async with self._ai_lock:
             if not self._ai_connected:
                 await self._ai_manager.connect()
@@ -1844,3 +1849,295 @@ class AILookApplicationService:
             **result,
             "findings": [f.model_dump(mode="json") for f in result["findings"]],
         }
+
+    # ---------------------------------------- Adapter 3 M1 (Schedules/History)
+    @staticmethod
+    def _parse_iso_ts(value: Optional[str], field_name: str) -> Optional[datetime]:
+        if value is None:
+            return None
+        try:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_TIMESTAMP", f"Invalid ISO-8601 {field_name}: {value!r}") from exc
+        if dt.tzinfo is None:
+            raise ServiceError(400, "NAIVE_TIMESTAMP", f"{field_name} must include timezone offset or 'Z'.")
+        return dt.astimezone(timezone.utc)
+
+    def get_adapter3_status(self) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import adapter3_readiness_status
+
+        return adapter3_readiness_status()
+
+    async def create_adapter3_schedule(self, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import OverlapPolicy, ScheduleTriggerType
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store, DuplicateScheduleError
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            sched = ScanScheduler(store)
+            try:
+                rec, created = await sched.create_schedule(
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    scope_ref=req.scope_ref,
+                    target_ref=req.target_ref,
+                    trigger_type=ScheduleTriggerType(req.trigger_type),
+                    cadence_expr=req.cadence_expr,
+                    adapters=req.adapters,
+                    idempotency_key=req.idempotency_key,
+                    created_by=req.created_by,
+                    overlap_policy=OverlapPolicy(req.overlap_policy),
+                    enabled=req.enabled,
+                    next_run_at=self._parse_iso_ts(req.next_run_at, "next_run_at"),
+                )
+            except DuplicateScheduleError as exc:
+                raise ServiceError(409, "DUPLICATE_SCHEDULE", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_SCHEDULE", str(exc))
+            return {"schedule": rec.model_dump(mode="json"), "created": created}
+        finally:
+            await store.close()
+
+    async def list_adapter3_schedules(
+        self, *, tenant_id: str, workspace_id: str, status: Optional[str] = None
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import ScheduleStatus
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store
+
+        st = None
+        if status:
+            try:
+                st = ScheduleStatus(status.strip().upper())
+            except ValueError as exc:
+                raise ServiceError(400, "INVALID_STATUS", f"Unknown schedule status: {status!r}") from exc
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await ScanScheduler(store).list_schedules(
+                tenant_id=tenant_id, workspace_id=workspace_id, status=st
+            )
+            return {"schedules": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def get_adapter3_schedule(
+        self, schedule_id: str, *, tenant_id: str, workspace_id: str
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rec = await ScanScheduler(store).get_schedule(
+                schedule_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+            if rec is None:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", f"Schedule not found: {schedule_id}")
+            return {"schedule": rec.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def update_adapter3_schedule(self, schedule_id: str, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import OverlapPolicy, ScheduleStatus
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import (
+            Adapter3Store,
+            DuplicateScheduleError,
+            InvalidScheduleStateError,
+            ScheduleNotFoundError,
+        )
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            try:
+                rec = await ScanScheduler(store).update_schedule(
+                    schedule_id,
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    actor=req.actor,
+                    cadence_expr=req.cadence_expr,
+                    next_run_at=self._parse_iso_ts(req.next_run_at, "next_run_at"),
+                    enabled=req.enabled,
+                    status=ScheduleStatus(req.status) if req.status else None,
+                    overlap_policy=OverlapPolicy(req.overlap_policy) if req.overlap_policy else None,
+                )
+            except ScheduleNotFoundError as exc:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", str(exc))
+            except (DuplicateScheduleError, InvalidScheduleStateError) as exc:
+                raise ServiceError(409, "SCHEDULE_CONFLICT", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_SCHEDULE", str(exc))
+            return {"schedule": rec.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def cancel_adapter3_schedule(self, schedule_id: str, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store, ScheduleNotFoundError
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            try:
+                rec = await ScanScheduler(store).cancel_schedule(
+                    schedule_id,
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    actor=req.actor,
+                    reason=req.reason,
+                )
+            except ScheduleNotFoundError as exc:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", str(exc))
+            return {"schedule": rec.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def record_adapter3_execution(self, schedule_id: str, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store, ScheduleNotFoundError
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            try:
+                rec, created = await ScanScheduler(store).record_execution(
+                    schedule_id=schedule_id,
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    state=req.state,
+                    idempotency_key=req.idempotency_key,
+                    actor=req.actor,
+                    started_at=self._parse_iso_ts(req.started_at, "started_at"),
+                    finished_at=self._parse_iso_ts(req.finished_at, "finished_at"),
+                    triggered_by_event_id=req.triggered_by_event_id,
+                    notes=req.notes,
+                )
+            except ScheduleNotFoundError as exc:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_EXECUTION", str(exc))
+            return {"execution": rec.model_dump(mode="json"), "created": created}
+        finally:
+            await store.close()
+
+    async def list_adapter3_executions(
+        self, schedule_id: str, *, tenant_id: str, workspace_id: str
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await ScanScheduler(store).list_executions(
+                schedule_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+            return {"executions": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def compare_adapter3_regressions(self, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import HistoricalObservation
+        from adapters.adapter3.regression import RegressionAdapter
+        from adapters.adapter3.store import Adapter3Store
+        from core_engine import FindingStatus, ObservationStatus
+
+        try:
+            base = [
+                HistoricalObservation(
+                    record_key=o.record_key,
+                    source_type=o.source_type,
+                    observation_status=ObservationStatus(o.observation_status),
+                    upstream_status=FindingStatus(o.upstream_status) if o.upstream_status else None,
+                    authoritative_upstream=o.authoritative_upstream,
+                    source_revision=o.source_revision,
+                    observed_at=self._parse_iso_ts(o.observed_at, "observed_at"),
+                    provenance=o.provenance,
+                )
+                for o in req.baseline
+            ]
+            curr = [
+                HistoricalObservation(
+                    record_key=o.record_key,
+                    source_type=o.source_type,
+                    observation_status=ObservationStatus(o.observation_status),
+                    upstream_status=FindingStatus(o.upstream_status) if o.upstream_status else None,
+                    authoritative_upstream=o.authoritative_upstream,
+                    source_revision=o.source_revision,
+                    observed_at=self._parse_iso_ts(o.observed_at, "observed_at"),
+                    provenance=o.provenance,
+                )
+                for o in req.current
+            ]
+        except (ValidationError, ValueError) as exc:
+            raise ServiceError(400, "INVALID_OBSERVATION", str(exc))
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            snap, created = await RegressionAdapter(store).compare_and_persist(
+                tenant_id=req.tenant_id,
+                workspace_id=req.workspace_id,
+                project_id=req.project_id,
+                baseline_revision=req.baseline_revision,
+                current_revision=req.current_revision,
+                baseline=base,
+                current=curr,
+                idempotency_key=req.idempotency_key,
+                actor=req.actor,
+            )
+            return {"snapshot": snap.model_dump(mode="json"), "created": created}
+        finally:
+            await store.close()
+
+    async def list_adapter3_snapshots(
+        self, *, tenant_id: str, workspace_id: str, project_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_comparison_snapshots(
+                tenant_id=tenant_id, workspace_id=workspace_id, project_id=project_id
+            )
+            return {"snapshots": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def get_adapter3_snapshot(
+        self, snapshot_id: str, *, tenant_id: str, workspace_id: str
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            snap = await store.get_comparison_snapshot(
+                snapshot_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+            if snap is None:
+                raise ServiceError(404, "SNAPSHOT_NOT_FOUND", f"Snapshot not found: {snapshot_id}")
+            return {"snapshot": snap.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def list_adapter3_audit(
+        self, *, tenant_id: str, workspace_id: str, limit: int = 100
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_audit_events(
+                tenant_id=tenant_id, workspace_id=workspace_id, limit=limit
+            )
+            return {"events": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()

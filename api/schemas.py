@@ -158,3 +158,71 @@ class KnowledgeUpdateRequest(_StrictModel):
     limit_per_source: int = Field(default=25, ge=1, le=200)
     offline: bool = False
     dry_run: bool = True
+
+
+class CreateAdapter3ScheduleRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    scope_ref: str = Field(min_length=3, max_length=256)
+    target_ref: str = Field(min_length=1, max_length=256)
+    trigger_type: Literal["CRON", "INTERVAL", "EVENT", "MANUAL"] = "CRON"
+    cadence_expr: str = Field(min_length=1, max_length=128)
+    adapters: List[str] = Field(min_length=1, max_length=10)
+    idempotency_key: str = Field(min_length=4, max_length=256)
+    overlap_policy: Literal["SKIP", "QUEUE", "CANCEL_PREVIOUS"] = "SKIP"
+    enabled: bool = False
+    next_run_at: Optional[str] = None
+    created_by: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class UpdateAdapter3ScheduleRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    cadence_expr: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    next_run_at: Optional[str] = None
+    enabled: Optional[bool] = None
+    status: Optional[Literal["ACTIVE", "PAUSED"]] = None
+    overlap_policy: Optional[Literal["SKIP", "QUEUE", "CANCEL_PREVIOUS"]] = None
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class CancelAdapter3ScheduleRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    reason: str = Field(default="operator_cancelled", min_length=1, max_length=400)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class RecordScheduleExecutionRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    state: str = Field(min_length=2, max_length=64)
+    idempotency_key: str = Field(min_length=4, max_length=256)
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    triggered_by_event_id: Optional[str] = Field(default=None, max_length=128)
+    notes: Optional[str] = Field(default=None, max_length=400)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class ObservationInput(_StrictModel):
+    record_key: str = Field(min_length=1, max_length=256)
+    source_type: str = Field(default="generic_observation", min_length=1, max_length=64)
+    observation_status: Literal["PRESENT", "ABSENT", "NOT_TESTED"]
+    upstream_status: Optional[Literal["OPEN", "CONFIRMED", "FALSE_POSITIVE", "FIXED", "REOPENED"]] = None
+    authoritative_upstream: bool = False
+    source_revision: Optional[str] = Field(default=None, max_length=128)
+    observed_at: Optional[str] = None
+    provenance: Dict[str, Any] = Field(default_factory=dict)
+
+
+class CompareRegressionObservationsRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    project_id: str = Field(min_length=1, max_length=128)
+    baseline_revision: str = Field(min_length=1, max_length=128)
+    current_revision: str = Field(min_length=1, max_length=128)
+    idempotency_key: str = Field(min_length=4, max_length=256)
+    baseline: List[ObservationInput] = Field(default_factory=list, max_length=2000)
+    current: List[ObservationInput] = Field(default_factory=list, max_length=2000)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)

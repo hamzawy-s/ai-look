@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Target,
 } from 'lucide-react';
-import type { Adapter1StatusResponse, HealthResponse, OverviewResponse, PageId } from '../lib/types';
+import type { Adapter1StatusResponse, Adapter3StatusResponse, HealthResponse, OverviewResponse, PageId } from '../lib/types';
 import { api } from '../lib/api';
 import {
   EmptyState,
@@ -44,6 +44,7 @@ export function CommandCenterPage({
   const counts = overview?.counts;
   const hasRunning = (overview?.counts.missions_active ?? 0) > 0 || (health?.active_background_jobs ?? 0) > 0;
   const [a1Status, setA1Status] = useState<Adapter1StatusResponse | null>(null);
+  const [a3Status, setA3Status] = useState<Adapter3StatusResponse | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -54,6 +55,14 @@ export function CommandCenterPage({
       })
       .catch(() => {
         if (active) setA1Status(null);
+      });
+    api
+      .adapter3Status()
+      .then((res) => {
+        if (active) setA3Status(res);
+      })
+      .catch(() => {
+        if (active) setA3Status(null);
       });
     return () => {
       active = false;
@@ -235,7 +244,9 @@ export function CommandCenterPage({
                     : 'SAST, SCA & isolated pre-deployment checks. Kept architecturally separate from Adapter 2.'
                   : a.id === 'adapter2'
                     ? 'Active local engine wired to Missions, DAG Tasks, App State Graph, Verifiers, and Core Findings.'
-                    : 'Architecture & typed contracts only (not a live runtime). Kept outside Adapter 2.'}
+                    : a3Status?.m1_implemented
+                      ? 'M1 foundation ready (persistent SQLite schedules & historical regression bookkeeping). M2–M4 pending; does not execute scans.'
+                      : 'M1 foundation (schedules & historical bookkeeping) / M2–M4 pending. Kept outside Adapter 2.'}
               </p>
             </TelemetryCard>
           ))}

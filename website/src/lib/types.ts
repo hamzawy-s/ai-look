@@ -780,3 +780,14 @@ export interface Adapter1StatusResponse {
     requires_human_review: boolean;
   };
 }
+
+export interface Adapter3StatusResponse {
+  component: string;
+  implemented: boolean;
+  m1_implemented: boolean;
+  state: string;
+  live_components: string[];
+  pending_milestones: string[];
+  executes_security_scans: boolean;
+  next_milestone: string;
+}

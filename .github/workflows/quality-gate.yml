@@ -70,6 +70,9 @@ jobs:
             adapters/adapter1/bridge.py \
             adapters/adapter1/sandbox.py \
             adapters/adapter3/contracts.py \
+            adapters/adapter3/store.py \
+            adapters/adapter3/scheduler.py \
+            adapters/adapter3/regression.py \
             api/ai_control.py \
             api/app.py \
             api/schemas.py \
@@ -84,11 +87,14 @@ jobs:
             tests/test_ai_intelligence_layer.py \
             tests/test_offseccyber_dataset.py \
             tests/test_offseccyber_classifier.py \
+            tests/test_qlora_readiness.py \
             tests/test_openrouter_provider.py \
             tests/test_upload.py \
             tests/test_adapter1.py \
-            tests/test_adapter3_contracts.py
-          python -c "import ai_intelligence, ai_intelligence.dataset, ai_intelligence.qlora_pipeline, ai_intelligence.rag, ai_intelligence.knowledge, ai_intelligence.knowledge_update, ai_intelligence.ml_triage, ai_intelligence.report_engine, ai_intelligence.ml_rag_pipeline, ai_intelligence.enrichment, ai_intelligence.providers, ai_intelligence.serving, ai_intelligence.bridge, ai_intelligence.benchmark, ai_intelligence.local_qlora_server, ai_intelligence.offseccyber, ai_intelligence.offseccyber_classifier, ai_intelligence.openrouter, ai_intelligence.qlora_v2, ai_intelligence.external_benchmark, adapters.adapter1.upload, adapters.adapter1.sast, adapters.adapter1.deps, adapters.adapter1.bridge, adapters.adapter1.sandbox, adapters.adapter3.contracts, api.ai_control, api.app, api.schemas, api.security, api.server, api.service, reporting.reporter, reporting.report_presentation, reporting.sarif; print('PYTHON_IMPORTS_OK')"
+            tests/test_adapter3_contracts.py \
+            tests/test_adapter3_m1.py \
+            tests/test_adapter3_m1_api.py
+          python -c "import ai_intelligence, ai_intelligence.dataset, ai_intelligence.qlora_pipeline, ai_intelligence.rag, ai_intelligence.knowledge, ai_intelligence.knowledge_update, ai_intelligence.ml_triage, ai_intelligence.report_engine, ai_intelligence.ml_rag_pipeline, ai_intelligence.enrichment, ai_intelligence.providers, ai_intelligence.serving, ai_intelligence.bridge, ai_intelligence.benchmark, ai_intelligence.local_qlora_server, ai_intelligence.offseccyber, ai_intelligence.offseccyber_classifier, ai_intelligence.openrouter, ai_intelligence.qlora_v2, ai_intelligence.external_benchmark, adapters.adapter1.upload, adapters.adapter1.sast, adapters.adapter1.deps, adapters.adapter1.bridge, adapters.adapter1.sandbox, adapters.adapter3.contracts, adapters.adapter3.store, adapters.adapter3.scheduler, adapters.adapter3.regression, api.ai_control, api.app, api.schemas, api.security, api.server, api.service, reporting.reporter, reporting.report_presentation, reporting.sarif; print('PYTHON_IMPORTS_OK')"
 
       - name: Validate config.yaml and documentation links
         run: |
@@ -137,6 +143,7 @@ jobs:
               pathlib.Path("docs/offseccyber-dataset-audit.md"),
               pathlib.Path("docs/offseccyber-classifier-dataset-audit.md"),
               pathlib.Path("docs/qlora-classifier-evaluation.md"),
+              pathlib.Path("docs/qlora-full-dataset-readiness.md"),
               pathlib.Path("docs/adapter1-architecture.md"),
               pathlib.Path("docs/adapter3-architecture.md"),
               pathlib.Path("docs/openrouter-provider.md"),
@@ -167,10 +174,13 @@ jobs:
             tests/test_ai_intelligence_layer.py \
             tests/test_offseccyber_dataset.py \
             tests/test_offseccyber_classifier.py \
+            tests/test_qlora_readiness.py \
             tests/test_openrouter_provider.py \
             tests/test_upload.py \
             tests/test_adapter1.py \
             tests/test_adapter3_contracts.py \
+            tests/test_adapter3_m1.py \
+            tests/test_adapter3_m1_api.py \
             -v -ra --tb=short --junitxml=.tmp/pytest-quality.xml
           python - <<'PY'
           import sys, xml.etree.ElementTree as ET

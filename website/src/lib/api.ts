@@ -1,5 +1,6 @@
 import type {
   Adapter1StatusResponse,
+  Adapter3StatusResponse,
   AIControlCenterResponse,
   AIExplainerBenchmarkResponse,
   AIOverviewResponse,
@@ -264,4 +265,5 @@ export const api = {
       { method: 'POST', body: JSON.stringify({}) },
     ),
   adapter1Status: () => request<Adapter1StatusResponse>('/api/v1/adapter1/status'),
+  adapter3Status: () => request<Adapter3StatusResponse>('/api/v1/adapter3/status'),
 };

@@ -13,18 +13,23 @@ from .schemas import (
     AddMissionTaskRequest,
     ApplyPresetRequest,
     ApproveTaskRequest,
+    CancelAdapter3ScheduleRequest,
+    CompareRegressionObservationsRequest,
+    CreateAdapter3ScheduleRequest,
     CreateMissionRequest,
     GenerateReportRequest,
     IngestHarRequest,
     KnowledgeUpdateRequest,
     MissionTransitionRequest,
     RagSearchRequest,
+    RecordScheduleExecutionRequest,
     RegisterProviderRequest,
     RetestRequest,
     RunAssessmentRequest,
     RunBenchmarkRequest,
     RunMissionRequest,
     ToggleProviderRequest,
+    UpdateAdapter3ScheduleRequest,
     ValidateAuthzSpecRequest,
     ValidateScopeRequest,
 )
@@ -401,6 +406,115 @@ def create_app(
             _raise_http(err)
         finally:
             tmp_zip.unlink(missing_ok=True)
+
+    # ---------------------------------------- Adapter 3 M1 (Schedules/History)
+    @app.get("/api/v1/adapter3/status")
+    async def adapter3_status_endpoint():
+        return service.get_adapter3_status()
+
+    @app.get("/api/v1/adapter3/schedules")
+    async def adapter3_list_schedules(
+        tenant_id: str = Query(min_length=1, max_length=128),
+        workspace_id: str = Query(min_length=1, max_length=128),
+        status: Optional[str] = Query(default=None),
+    ):
+        try:
+            return await service.list_adapter3_schedules(
+                tenant_id=tenant_id, workspace_id=workspace_id, status=status
+            )
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.post("/api/v1/adapter3/schedules")
+    async def adapter3_create_schedule(req: CreateAdapter3ScheduleRequest):
+        try:
+            return await service.create_adapter3_schedule(req)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/adapter3/schedules/{schedule_id}")
+    async def adapter3_get_schedule(
+        schedule_id: str,
+        tenant_id: str = Query(min_length=1, max_length=128),
+        workspace_id: str = Query(min_length=1, max_length=128),
+    ):
+        try:
+            return await service.get_adapter3_schedule(
+                schedule_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.patch("/api/v1/adapter3/schedules/{schedule_id}")
+    async def adapter3_update_schedule(schedule_id: str, req: UpdateAdapter3ScheduleRequest):
+        try:
+            return await service.update_adapter3_schedule(schedule_id, req)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.post("/api/v1/adapter3/schedules/{schedule_id}/cancel")
+    async def adapter3_cancel_schedule(schedule_id: str, req: CancelAdapter3ScheduleRequest):
+        try:
+            return await service.cancel_adapter3_schedule(schedule_id, req)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.post("/api/v1/adapter3/schedules/{schedule_id}/executions")
+    async def adapter3_record_execution(schedule_id: str, req: RecordScheduleExecutionRequest):
+        try:
+            return await service.record_adapter3_execution(schedule_id, req)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/adapter3/schedules/{schedule_id}/executions")
+    async def adapter3_list_executions(
+        schedule_id: str,
+        tenant_id: str = Query(min_length=1, max_length=128),
+        workspace_id: str = Query(min_length=1, max_length=128),
+    ):
+        return await service.list_adapter3_executions(
+            schedule_id, tenant_id=tenant_id, workspace_id=workspace_id
+        )
+
+    @app.post("/api/v1/adapter3/regressions/compare")
+    async def adapter3_compare_regressions(req: CompareRegressionObservationsRequest):
+        try:
+            return await service.compare_adapter3_regressions(req)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/adapter3/regressions/snapshots")
+    async def adapter3_list_snapshots(
+        tenant_id: str = Query(min_length=1, max_length=128),
+        workspace_id: str = Query(min_length=1, max_length=128),
+        project_id: Optional[str] = Query(default=None),
+    ):
+        return await service.list_adapter3_snapshots(
+            tenant_id=tenant_id, workspace_id=workspace_id, project_id=project_id
+        )
+
+    @app.get("/api/v1/adapter3/regressions/snapshots/{snapshot_id}")
+    async def adapter3_get_snapshot(
+        snapshot_id: str,
+        tenant_id: str = Query(min_length=1, max_length=128),
+        workspace_id: str = Query(min_length=1, max_length=128),
+    ):
+        try:
+            return await service.get_adapter3_snapshot(
+                snapshot_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/adapter3/audit")
+    async def adapter3_audit(
+        tenant_id: str = Query(min_length=1, max_length=128),
+        workspace_id: str = Query(min_length=1, max_length=128),
+        limit: int = Query(default=100, ge=1, le=500),
+    ):
+        return await service.list_adapter3_audit(
+            tenant_id=tenant_id, workspace_id=workspace_id, limit=limit
+        )
 
     # ----------------------------------------------- Built SPA static serving
     dist_dir = root / "website" / "dist"
