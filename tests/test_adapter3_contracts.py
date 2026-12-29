@@ -149,5 +149,7 @@ def test_privacy_retention_and_truthful_readiness_status():
 
     st = adapter3_readiness_status()
     assert st["implemented"] is False
-    assert st["state"] == "architecture_only"
-    assert st["live_components"] == []
+    assert st["m1_implemented"] is True
+    assert st["state"] == "m1_foundation_ready"
+    assert "schedule_store" in st["live_components"]
+    assert st["executes_security_scans"] is False
