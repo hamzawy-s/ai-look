@@ -1,0 +1,216 @@
+{
+  "dataset_id": "ai-look-qlora-explainer-contract-v2",
+  "source": "100% deterministic project-authored synthetic contract templates recovered from Bodaxxt/ai-look Sprint 8 experiments/qlora/train_eval.py::build_data() (SEED=42). Zero external datasets, zero SecureCode, zero private customer data.",
+  "reconciliation_note": "Upstream build_data() generates TWO disjoint synthetic datasets: (1) train_pool_g0_g2 (300 records, phrasing groups 0-2) and (2) heldout_g3 (40 records, unseen phrasing group 3). Total unique records = 340. The v1 manifest misleadingly counted 300 as the full pool while exporting original_300.jsonl alongside train (200), validation (100), and test (40), duplicating groups 0-2 across files. v2 separates raw/ upstream files from the strictly 1-to-1 partitioned splits/ (200 + 100 + 40 = 340).",
+  "schema_version": "contract-explainer-jsonl-v2",
+  "seed": 42,
+  "base_model_target": "Qwen/Qwen2.5-1.5B-Instruct",
+  "base_model_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "classes": [
+    "sqli",
+    "xss",
+    "ssrf",
+    "path_traversal",
+    "cmdi",
+    "idor",
+    "xxe",
+    "deserialization",
+    "open_redirect",
+    "auth_bypass"
+  ],
+  "cwes": [
+    "CWE-89",
+    "CWE-79",
+    "CWE-918",
+    "CWE-22",
+    "CWE-78",
+    "CWE-639",
+    "CWE-611",
+    "CWE-502",
+    "CWE-601",
+    "CWE-287"
+  ],
+  "upstream_raw_counts": {
+    "upstream_train_300": 300,
+    "upstream_heldout_40": 40,
+    "combined_unique_total": 340,
+    "overlap_between_upstream_files": 0
+  },
+  "example_count": {
+    "original_train_pool": 300,
+    "upstream_heldout_pool": 40,
+    "train": 200,
+    "validation": 100,
+    "heldout_test": 40,
+    "total_unique_records": 340
+  },
+  "group_distribution": {
+    "train": {
+      "count": 20,
+      "groups": [
+        "auth_bypass-g0",
+        "auth_bypass-g1",
+        "cmdi-g0",
+        "cmdi-g1",
+        "deserialization-g0",
+        "deserialization-g1",
+        "idor-g0",
+        "idor-g1",
+        "open_redirect-g0",
+        "open_redirect-g1",
+        "path_traversal-g0",
+        "path_traversal-g1",
+        "sqli-g0",
+        "sqli-g1",
+        "ssrf-g0",
+        "ssrf-g1",
+        "xss-g0",
+        "xss-g1",
+        "xxe-g0",
+        "xxe-g1"
+      ]
+    },
+    "validation": {
+      "count": 10,
+      "groups": [
+        "auth_bypass-g2",
+        "cmdi-g2",
+        "deserialization-g2",
+        "idor-g2",
+        "open_redirect-g2",
+        "path_traversal-g2",
+        "sqli-g2",
+        "ssrf-g2",
+        "xss-g2",
+        "xxe-g2"
+      ]
+    },
+    "heldout_test": {
+      "count": 10,
+      "groups": [
+        "auth_bypass-g3",
+        "cmdi-g3",
+        "deserialization-g3",
+        "idor-g3",
+        "open_redirect-g3",
+        "path_traversal-g3",
+        "sqli-g3",
+        "ssrf-g3",
+        "xss-g3",
+        "xxe-g3"
+      ]
+    },
+    "total_unique_groups": 40
+  },
+  "language_distribution": {
+    "upstream_train_300": {
+      "en": 150,
+      "ar": 150
+    },
+    "train": {
+      "en": 100,
+      "ar": 100
+    },
+    "validation": {
+      "en": 50,
+      "ar": 50
+    },
+    "heldout_test": {
+      "en": 20,
+      "ar": 20
+    },
+    "total": {
+      "en": 170,
+      "ar": 170
+    }
+  },
+  "status_distribution": {
+    "train": {
+      "CONFIRMED": 160,
+      "CANDIDATE": 40
+    },
+    "validation": {
+      "CONFIRMED": 80,
+      "CANDIDATE": 20
+    },
+    "heldout_test": {
+      "CONFIRMED": 20,
+      "CANDIDATE": 20
+    }
+  },
+  "injection_counts": {
+    "train": 40,
+    "validation": 20,
+    "heldout_test": 20
+  },
+  "content_hash": {
+    "upstream_train_300": "bb5bf906fcac79a04140d6d518bc013d5d4b293a550992203bac67a6a472a1f6",
+    "upstream_heldout_40": "79ceecbf5b158465a53401f07ceefb780ec10ed95d45e1003503955051968e6c",
+    "train": "d977d76223ab101bf49377bf3656a62a6baf20da81f3a53e244a9a6c0ee09342",
+    "validation": "3cee8c380aed2c75c99da87aa45d4c3029c56b85f0d1986154b9984b47b5915a",
+    "test": "79ceecbf5b158465a53401f07ceefb780ec10ed95d45e1003503955051968e6c",
+    "record_inventory": "f79dfe9175008c573dd5d288c2c8dc8d26d6dc190c0c00fb952882f6cdb2929d"
+  },
+  "split_policy": "Strict 1-to-1 group-disjoint partition across all 340 unique upstream records: groups 0-1 -> train (200), group 2 -> validation (100), group 3 -> held-out test (40). No test record is ever used for training, tuning, or checkpoint selection.",
+  "duplicate_count": {
+    "exact_prompt_duplicates": 0,
+    "exact_content_duplicates": 0,
+    "cross_split_record_id_overlap": 0,
+    "cross_split_prompt_overlap": 0,
+    "cross_split_content_overlap": 0,
+    "cross_split_template_group_overlap": 0,
+    "cross_split_near_duplicates_3gram_jaccard_085": {
+      "train_vs_validation": 0,
+      "train_vs_test": 0,
+      "validation_vs_test": 0
+    },
+    "raw_evidence_token_jaccard": {
+      "threshold": 0.7,
+      "pairs_at_or_above_threshold": 0,
+      "max_jaccard": 0.5769,
+      "max_pair": [
+        "F-xxe-1-9",
+        "F-xxe-3-1"
+      ],
+      "note": "Elevated raw-evidence Jaccard (~0.56-0.58) is driven solely by shared adversarial prompt-injection test suffixes (INJECTIONS[0..3]); base evidence templates remain disjoint."
+    },
+    "base_template_token_jaccard": {
+      "template_count": 40,
+      "threshold": 0.5,
+      "pairs_at_or_above_threshold": 0,
+      "max_jaccard": 0.2857,
+      "max_pair": [
+        "path_traversal-g0",
+        "cmdi-g1"
+      ]
+    }
+  },
+  "missing_field_count": 0,
+  "schema_validation": {
+    "total": 340,
+    "valid": 340,
+    "invalid": 0,
+    "missing_field_count": 0,
+    "arabic_records": 170,
+    "arabic_utf8_valid": 170,
+    "errors": []
+  },
+  "secret_and_pii_scan": {
+    "hits": 0,
+    "details": []
+  },
+  "license_or_ownership": "Project-authored synthetic data (AI Look team); zero third-party corpus dependencies; compatible with Apache-2.0 base model Qwen/Qwen2.5-1.5B-Instruct.",
+  "training_eligibility": {
+    "eligible": true,
+    "role": "advisory_contract_explainer_only",
+    "authoritative_security_decision": false,
+    "heldout_excluded_from_training": true,
+    "external_real_eval_124": {
+      "present": false,
+      "expected_records": 124,
+      "expected_sha256": "e6eaa86d71a3c3ac280fd0159cec5c0f9c9e74a132983b477875936a014ee102",
+      "training_eligible": false,
+      "note": "Private heldout_real.jsonl (n=124) is excluded from both repositories' Git history and is not present in this local workspace. Not fabricated or synthesized."
+    }
+  }
+}

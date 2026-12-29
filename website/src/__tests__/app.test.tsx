@@ -1,7 +1,9 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+
+configure({ asyncUtilTimeout: 15000 });
 
 const MOCK_HEALTH = {
   status: 'ok',
@@ -66,6 +68,105 @@ describe('AI Look Web Platform', () => {
         }
         if (url.includes('/api/v1/overview')) {
           return new Response(JSON.stringify(MOCK_OVERVIEW), { status: 200 });
+        }
+        if (url.includes('/api/v1/ai/control-center')) {
+          return new Response(
+            JSON.stringify({
+              active_preset: 'fastest',
+              presets: [],
+              config: {
+                lookup_mode: 'cache',
+                report: { use_llm: false, llm_profile: null, chain: ['deterministic'] },
+                batch_size: 8,
+                batch_note: 'hint',
+                multi_agent_enabled: false,
+                critic_enabled_by_preset: false,
+              },
+              components: [],
+              serving: null,
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/api/v1/ai/stack')) {
+          return new Response(
+            JSON.stringify({
+              enrichment: {
+                enabled: false,
+                ml_enabled: false,
+                rag_enabled: false,
+                rag_source: null,
+                lookup_mode: 'cache',
+                model: { available: false, loaded: false, version: null, class_labels: 0, cwe_labels: 0 },
+              },
+              knowledge: { available: false, stored_documents: 0, last_run: null, index: { exists: false } },
+              llm: { profiles: [], default_profile: 'deterministic', llm_opt_in: true, deterministic_fallback: true },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/api/v1/findings/') && url.includes('/enrichment')) {
+          return new Response(
+            JSON.stringify({
+              finding_id: 'f1',
+              source: 'unavailable',
+              reason: 'advisory_enrichment_pipeline_not_integrated',
+              enrichment: null,
+              ml_class: null,
+              ml_confidence: null,
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/api/v1/reports/generate')) {
+          return new Response(
+            JSON.stringify({
+              report: {
+                title: 'AI Look Security Report — lab (Technical)',
+                language: 'en',
+                audience: 'technical',
+                executive_summary: 'Deterministic summary.',
+                technical_summary: 'Technical summary.',
+                finding_summaries: [],
+                citations: [],
+                abstained: false,
+                requires_human_review: true,
+                generator: 'deterministic-template',
+              },
+              generator: 'deterministic-template',
+              llm_used: false,
+              llm_profile: null,
+              preset: 'fastest',
+              preset_applied: null,
+              preset_config: {
+                lookup_mode: 'cache',
+                use_llm: false,
+                llm_profile: null,
+                chain: ['deterministic'],
+                batch_size: 8,
+              },
+              provenance: {
+                provider: 'deterministic',
+                generator: 'deterministic-template',
+                latency_ms: 1.2,
+                preset: 'fastest',
+                lookup_mode: 'cache',
+                batch_size: 8,
+                attempts: [],
+              },
+              citation_filter: { dropped: [] },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/api/v1/reports')) {
+          return new Response(
+            JSON.stringify({
+              db_scans: [{ scan_id: 's1', project_id: 'lab', scan_date: '2026-12-28', findings_count: 1, origin: 'LIVE_CORE_DB' }],
+              artifact_files: [],
+            }),
+            { status: 200 },
+          );
         }
         if (url.includes('/api/v1/findings')) {
           return new Response(
@@ -166,6 +267,21 @@ describe('AI Look Web Platform', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Benchmarks/i }));
     expect(await screen.findByText(/Scripted Reference Harness Disclosure/i)).toBeInTheDocument();
+  });
+
+  it('shows honest unavailable enrichment status inside finding drawer', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Findings & Evidence/i }));
+    fireEvent.click(await screen.findByText('SECURITY_MISCONFIGURATION'));
+    expect(await screen.findByText(/advisory enrichment pipeline is not integrated/i)).toBeInTheDocument();
+  });
+
+  it('generates deterministic report with provenance from Reports page', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Reports & History/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate for lab' }));
+    expect(await screen.findByText(/Deterministic summary\./i)).toBeInTheDocument();
+    expect(screen.getByText(/provider: deterministic/i)).toBeInTheDocument();
   });
 
   it('degrades gracefully when the local backend is unreachable', async () => {

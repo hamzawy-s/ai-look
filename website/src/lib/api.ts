@@ -1,12 +1,23 @@
 import type {
+  Adapter1StatusResponse,
+  Adapter3StatusResponse,
+  GovernanceStatusResponse,
+  AIControlCenterResponse,
+  AIExplainerBenchmarkResponse,
   AIOverviewResponse,
+  AIPresetId,
+  AIStackStatus,
   AppGraphResponse,
   AssessmentJob,
   BenchmarkDatasetResponse,
   BenchmarkRunResult,
   CandidateItem,
+  ExternalProviderBenchmarkResponse,
+  FindingEnrichmentResponse,
   FindingItem,
+  GeneratedReportResponse,
   HealthResponse,
+  KnowledgeStatusResponse,
   MissionDetailResponse,
   MissionEventItem,
   MissionOverviewRecord,
@@ -222,4 +233,39 @@ export const api = {
       artifact_files: Array<{ name: string; relative_path: string; format: string; size_bytes: number; origin: string }>;
     }>('/api/v1/reports'),
   auditEvents: (limit = 100) => request<{ events: MissionEventItem[] }>(`/api/v1/audit/events?limit=${limit}`),
+
+  findingEnrichment: (id: string) =>
+    request<FindingEnrichmentResponse>(`/api/v1/findings/${encodeURIComponent(id)}/enrichment`),
+  aiStack: () => request<AIStackStatus>('/api/v1/ai/stack'),
+  aiControlCenter: () => request<AIControlCenterResponse>('/api/v1/ai/control-center'),
+  applyAIPreset: (preset: AIPresetId) =>
+    request<AIControlCenterResponse>('/api/v1/ai/preset', {
+      method: 'POST',
+      body: JSON.stringify({ preset }),
+    }),
+  generateReport: (payload: {
+    project_id: string;
+    language: 'en' | 'ar';
+    audience: 'technical' | 'executive';
+    use_llm?: boolean | null;
+    llm_profile?: string | null;
+    preset?: AIPresetId | null;
+  }) =>
+    request<GeneratedReportResponse>('/api/v1/reports/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  aiExplainerBenchmark: () => request<AIExplainerBenchmarkResponse>('/api/v1/benchmarks/ai-explainer'),
+  externalProviderBenchmark: () =>
+    request<ExternalProviderBenchmarkResponse>('/api/v1/benchmarks/external-comparison'),
+  knowledgeStatus: () => request<KnowledgeStatusResponse>('/api/v1/ai/knowledge/status'),
+  knowledgeRollback: () =>
+    request<{ rolled_back: boolean; reason?: string; status?: KnowledgeStatusResponse }>(
+      '/api/v1/ai/knowledge/rollback',
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
+  adapter1Status: () => request<Adapter1StatusResponse>('/api/v1/adapter1/status'),
+  adapter3Status: () => request<Adapter3StatusResponse>('/api/v1/adapter3/status'),
+  governanceStatus: () => request<GovernanceStatusResponse>('/api/v1/governance/status'),
 };

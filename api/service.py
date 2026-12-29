@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import secrets
 import uuid
 from dataclasses import asdict
@@ -65,14 +66,33 @@ from adapters.shared.ai.orchestration import (
     ModelPerformanceRegistry,
     SpecialistAgentRole,
 )
+from ai_intelligence.bridge import (
+    generate_validated_report,
+    llm_status as ai_llm_status,
+    vault_provider_slots,
+)
+from ai_intelligence.enrichment import EnrichmentOptions, FindingEnricher
+from ai_intelligence.knowledge_update import KnowledgeUpdater
+from ai_intelligence.providers import resolve_profile
+from ai_intelligence.serving import serving_status
 from core_engine import DatabaseManager, FindingsPipeline
 from reporting.reporter import Reporter
 
+from .ai_control import (
+    DEFAULT_PRESET,
+    PRESET_IDS,
+    build_components,
+    preset_config,
+    serving_snapshot,
+)
 from .schemas import (
     AddMissionTaskRequest,
     CreateMissionRequest,
+    GenerateReportRequest,
     IngestHarRequest,
+    KnowledgeUpdateRequest,
     MissionTransitionRequest,
+    RagSearchRequest,
     RegisterProviderRequest,
     RetestRequest,
     RunAssessmentRequest,
@@ -179,6 +199,7 @@ class AILookApplicationService:
         self._perf_registry = ModelPerformanceRegistry()
         self._ai_manager = ModelProviderManager(db_path=self.db_path)
         self._ai_connected = False
+        self._ai_preset: str = DEFAULT_PRESET
         self._ai_lock = asyncio.Lock()
 
     async def startup(self) -> None:
@@ -192,6 +213,16 @@ class AILookApplicationService:
         lstore = AssessmentLedgerStore(self.db_path)
         await lstore.connect()
         await lstore.close()
+        from adapters.adapter3.store import Adapter3Store
+
+        a3store = Adapter3Store(self.db_path)
+        await a3store.connect()
+        await a3store.close()
+        from platform_governance.store import PlatformGovernanceStore
+
+        pgstore = PlatformGovernanceStore(self.db_path)
+        await pgstore.connect()
+        await pgstore.close()
         async with self._ai_lock:
             if not self._ai_connected:
                 await self._ai_manager.connect()
@@ -1201,7 +1232,318 @@ class AILookApplicationService:
                 for s in readiness
             ],
             "specialist_roles": _specialist_role_specs(),
+            "ai_stack": self.ai_stack_status(),
         }
+
+    # ------------------------------------------------------- AI Control Center
+    def _build_enricher(self, *, lookup_mode: Optional[str] = None) -> FindingEnricher:
+        cfg = preset_config(self._ai_preset)
+        mode = lookup_mode or cfg["lookup_mode"]
+        opts = EnrichmentOptions(
+            enabled=True,
+            use_ml=True,
+            use_rag=True,
+            lookup_mode=mode,
+            workspace_root=str(self.workspace_root),
+        )
+        return FindingEnricher(opts)
+
+    def _build_knowledge_updater(self) -> KnowledgeUpdater:
+        return KnowledgeUpdater(
+            index_path=self.workspace_root / "data" / "rag-index.json",
+            update_dir=self.workspace_root / "data" / "knowledge-updates",
+        )
+
+    def ai_stack_status(self) -> Dict[str, Any]:
+        """Return secret-free status of the integrated advisory AI stack."""
+        cfg = preset_config(self._ai_preset)
+        enricher = self._build_enricher()
+        enrich_status = enricher.status()
+        knowledge_stat = self._build_knowledge_updater().status()
+        llm_info = ai_llm_status(probe=False)
+        vault_profiles: List[Dict[str, Any]] = []
+        if self._ai_connected:
+            try:
+                for p in self._ai_manager.list_models():
+                    vault_profiles.append({
+                        "name": p.model_id,
+                        "model": p.model_identifier,
+                        "enabled": bool(p.enabled),
+                        "api_key_present": bool(p.secret_id),
+                        "purpose": "Vault-registered provider profile",
+                    })
+            except Exception:
+                vault_profiles = []
+        return {
+            "enrichment": enrich_status,
+            "knowledge": knowledge_stat,
+            "llm": {
+                "default_profile": llm_info["default_profile"],
+                "llm_opt_in": llm_info["llm_opt_in"],
+                "deterministic_fallback": llm_info["deterministic_fallback"],
+                "validator": llm_info["validator"],
+                "profiles": llm_info["profiles"] + vault_profiles,
+                "serving": serving_snapshot(self._ai_preset, probe=False),
+            },
+        }
+
+    def ai_serving_health(self, *, probe: bool = False) -> Dict[str, Any]:
+        """Secret-free health/readiness check for the QLoRA/Groq serving chain."""
+        cfg = preset_config(self._ai_preset)
+        return serving_status(probe=probe, batch_size=cfg["batch_size"])
+
+    def ai_knowledge_status(self) -> Dict[str, Any]:
+        """Return operator-triggered knowledge updater and index status."""
+        return self._build_knowledge_updater().status()
+
+    def ai_knowledge_update(self, req: KnowledgeUpdateRequest) -> Dict[str, Any]:
+        """Run an explicit operator-triggered knowledge update (defaults to dry_run=True)."""
+        try:
+            res = self._build_knowledge_updater().update(
+                sources=req.sources,
+                limit_per_source=req.limit_per_source,
+                offline=req.offline,
+                dry_run=req.dry_run,
+            )
+            self._emit_event(
+                "knowledge_updated",
+                {"published": res.get("published"), "dry_run": req.dry_run, "sources": req.sources},
+            )
+            return res
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_KNOWLEDGE_REQUEST", str(exc))
+
+    def ai_knowledge_rollback(self) -> Dict[str, Any]:
+        """Roll back the RAG index to the validated previous snapshot."""
+        res = self._build_knowledge_updater().rollback()
+        if res.get("rolled_back"):
+            self._emit_event("knowledge_rolled_back", {"index": res.get("index")})
+        return res
+
+    def ai_rag_search(self, req: RagSearchRequest) -> Dict[str, Any]:
+        """Search the active hybrid RAG index without executing any scanning."""
+        enricher = self._build_enricher()
+        index = enricher.rag
+        if index is None:
+            raise ServiceError(503, "RAG_UNAVAILABLE", "Hybrid RAG index is unavailable.")
+        try:
+            return index.search(req.query, top_k=req.top_k, method=req.method)
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_RAG_QUERY", str(exc))
+
+    def ai_control_center(self) -> Dict[str, Any]:
+        """Return active runtime preset and honest live component readiness rows."""
+        cfg = preset_config(self._ai_preset)
+        registered = 0
+        enabled = 0
+        if self._ai_connected:
+            try:
+                models = self._ai_manager.list_models()
+                registered = len(models)
+                enabled = sum(1 for m in models if m.enabled)
+            except Exception:
+                registered = 0
+                enabled = 0
+        enrich_status = self._build_enricher().status()
+        knowledge_stat = self._build_knowledge_updater().status()
+        serving_info = serving_snapshot(self._ai_preset, probe=False)
+        return {
+            "active_preset": self._ai_preset,
+            "presets": [preset_config(pid) for pid in PRESET_IDS],
+            "config": {
+                "lookup_mode": cfg["lookup_mode"],
+                "report": cfg["report"],
+                "batch_size": cfg["batch_size"],
+                "batch_note": (
+                    "Serving-side hint for future GPU adapter deployments; "
+                    "batch size does not affect accuracy."
+                ),
+                "multi_agent_enabled": False,
+                "critic_enabled_by_preset": False,
+            },
+            "components": build_components(
+                preset=self._ai_preset,
+                registered_providers=registered,
+                enabled_providers=enabled,
+                license_present=(self.workspace_root / "LICENSE").is_file(),
+                enrichment_status=enrich_status,
+                knowledge_status=knowledge_stat,
+                serving_info=serving_info,
+            ),
+            "serving": serving_info,
+        }
+
+    def apply_ai_preset(self, preset: str) -> Dict[str, Any]:
+        """Update active runtime preset state (never enables experimental agents)."""
+        if preset not in PRESET_IDS:
+            raise ServiceError(400, "UNKNOWN_PRESET", f"Unknown AI preset: {preset}")
+        self._ai_preset = preset
+        cfg = preset_config(preset)
+        self._emit_event(
+            "ai_preset_applied",
+            {"preset": preset, "lookup_mode": cfg["lookup_mode"]},
+        )
+        return self.ai_control_center()
+
+    async def get_finding_enrichment(self, finding_id: str) -> Dict[str, Any]:
+        """Return persisted enrichment or compute live advisory ML/RAG/cache enrichment."""
+        listing = await self.list_findings(include_artifacts=True)
+        for item in listing["confirmed_findings"] + listing["unverified_candidates"]:
+            if item.get("id") == finding_id or item.get("fingerprint") == finding_id:
+                existing = item.get("enrichment")
+                if existing:
+                    return {
+                        "finding_id": finding_id,
+                        "enrichment": existing,
+                        "ml_class": item.get("ml_class"),
+                        "ml_confidence": item.get("ml_confidence"),
+                        "source": "persisted",
+                        "reason": None,
+                    }
+                # Cache-only lookup for interactive finding inspection (zero unexpected egress).
+                enricher = self._build_enricher(lookup_mode="cache")
+                enriched = enricher.enrich_dict(item)
+                return {
+                    "finding_id": finding_id,
+                    "enrichment": enriched.get("enrichment"),
+                    "ml_class": enriched.get("ml_class"),
+                    "ml_confidence": enriched.get("ml_confidence"),
+                    "source": "live_inference",
+                    "reason": None,
+                }
+        raise ServiceError(404, "FINDING_NOT_FOUND", f"Finding not found: {finding_id}")
+
+    async def generate_project_report(self, req: GenerateReportRequest) -> Dict[str, Any]:
+        """Generate a validated EN/AR report with RAG, lookup, and honest provenance."""
+        preset_applied: Optional[str] = None
+        if req.preset is not None:
+            self.apply_ai_preset(req.preset)
+            preset_applied = req.preset
+            use_llm_override: Optional[bool] = None
+            llm_profile_override: Optional[str] = None
+        else:
+            use_llm_override = req.use_llm
+            llm_profile_override = req.llm_profile
+
+        cfg = preset_config(self._ai_preset)
+        effective_use_llm = (
+            bool((cfg.get("report") or {}).get("use_llm"))
+            if use_llm_override is None
+            else bool(use_llm_override)
+        )
+        explicit_profile = (llm_profile_override or "").strip() or None
+        if explicit_profile is not None and effective_use_llm:
+            try:
+                resolve_profile(explicit_profile)
+            except ValueError as exc:
+                raise ServiceError(400, "UNKNOWN_LLM_PROFILE", str(exc))
+
+        db = DatabaseManager(self.db_path)
+        await db.connect()
+        try:
+            findings = [
+                f.model_dump(mode="json")
+                for f in await db.get_active_findings(req.project_id)
+            ]
+        finally:
+            await db.close()
+
+        enricher = self._build_enricher(lookup_mode=cfg["lookup_mode"])
+        batch_size = int(cfg.get("batch_size") or 8)
+        lookup_mode = str(cfg.get("lookup_mode") or "cache")
+
+        loop = asyncio.get_running_loop()
+        extra_slots = (
+            vault_provider_slots(
+                self._ai_manager,
+                runner=lambda coro: asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=60),
+            )
+            if self._ai_connected and effective_use_llm and not explicit_profile
+            else None
+        )
+
+        qlora_url_configured = bool((os.environ.get("AI_LOOK_QLORA_BASE_URL") or "").strip())
+
+        # Run in worker thread so sync httpx calls never block the FastAPI event loop.
+        def _run() -> Dict[str, Any]:
+            return generate_validated_report(
+                findings,
+                language=req.language,
+                audience=req.audience,
+                use_llm=effective_use_llm,
+                llm_profile=explicit_profile if effective_use_llm else None,
+                enricher=enricher,
+                batch_size=batch_size,
+                project_id=req.project_id,
+                probe_adapter=(effective_use_llm and qlora_url_configured),
+                extra_slots=extra_slots,
+            )
+
+        res = await asyncio.to_thread(_run)
+        if not effective_use_llm:
+            res["fallback_reason"] = None
+            if isinstance(res.get("provenance"), dict):
+                res["provenance"]["fallback_reason"] = None
+                res["provenance"]["attempts"] = []
+            chain = ["deterministic"]
+            effective_profile = None
+        elif explicit_profile is not None:
+            chain = [explicit_profile, "deterministic"]
+            effective_profile = explicit_profile
+        else:
+            chain = list((cfg.get("report") or {}).get("chain") or ["deterministic"])
+            if extra_slots:
+                for slot in extra_slots:
+                    if slot.name not in chain:
+                        chain.insert(-1, slot.name)
+            effective_profile = (cfg.get("report") or {}).get("llm_profile")
+
+        prov = res.get("provenance")
+        if isinstance(prov, dict):
+            prov.setdefault("preset", self._ai_preset)
+            prov.setdefault("lookup_mode", lookup_mode)
+            prov.setdefault("batch_size", batch_size)
+
+        res["preset"] = self._ai_preset
+        res["preset_applied"] = preset_applied
+        res["preset_config"] = {
+            "lookup_mode": lookup_mode,
+            "use_llm": effective_use_llm,
+            "llm_profile": effective_profile,
+            "chain": chain,
+            "batch_size": batch_size,
+        }
+        self._emit_event(
+            "report_generated",
+            {
+                "project_id": req.project_id,
+                "llm_used": bool(res.get("llm_used")),
+                "language": req.language,
+                "preset": self._ai_preset,
+            },
+        )
+        return res
+
+    def get_ai_explainer_benchmark(self) -> Dict[str, Any]:
+        """Return the measured 11-metric AI explainer + Hybrid RAG benchmark."""
+        bench_path = self.workspace_root / "docs" / "ai-explainer-benchmark.json"
+        if bench_path.is_file():
+            try:
+                return json.loads(bench_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        from ai_intelligence.benchmark import run_unified_benchmark
+        return run_unified_benchmark(workspace_root=self.workspace_root, allow_live_network=False)
+
+    def get_external_provider_benchmark(self) -> Dict[str, Any]:
+        """Return the OffsecCyber + QLoRA v1 vs v2 + OpenRouter benchmark if generated."""
+        bench_path = self.workspace_root / "docs" / "ai-external-provider-benchmark.json"
+        if bench_path.is_file():
+            try:
+                return json.loads(bench_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        return {"available": False, "reason": "benchmark_not_generated"}
 
     async def register_provider(self, req: RegisterProviderRequest) -> Dict[str, Any]:
         async with self._ai_lock:
@@ -1415,8 +1757,8 @@ class AILookApplicationService:
 
     async def export_project_report(self, project_id: str, fmt: str) -> Tuple[str, str, str]:
         clean_fmt = fmt.lower().strip()
-        if clean_fmt not in ("json", "csv", "sarif"):
-            raise ServiceError(400, "UNSUPPORTED_FORMAT", "Supported formats: json, csv, sarif.")
+        if clean_fmt not in ("json", "csv", "sarif", "html"):
+            raise ServiceError(400, "UNSUPPORTED_FORMAT", "Supported formats: json, csv, sarif, html.")
         db = DatabaseManager(self.db_path)
         await db.connect()
         try:
@@ -1435,6 +1777,9 @@ class AILookApplicationService:
             if clean_fmt == "csv":
                 reporter.export_csv(findings, str(tmp_file))
                 return tmp_file.read_text(encoding="utf-8"), "text/csv; charset=utf-8", f"{project_id}.report.csv"
+            if clean_fmt == "html":
+                reporter.export_html(findings, str(tmp_file), title=f"AI Look Report — {project_id}")
+                return tmp_file.read_text(encoding="utf-8"), "text/html; charset=utf-8", f"{project_id}.report.html"
             reporter.export_sarif(findings, str(tmp_file))
             return tmp_file.read_text(encoding="utf-8"), "application/sarif+json", f"{project_id}.sarif.json"
         finally:
@@ -1466,3 +1811,624 @@ class AILookApplicationService:
                         "details": json.loads(row[7] or "{}"),
                     })
         return events
+
+    # ------------------------------------------------- Adapter 1 (Static / SCA)
+    def get_adapter1_status(self) -> Dict[str, Any]:
+        from adapters.adapter1.bridge import adapter1_status
+
+        return adapter1_status()
+
+    def analyze_adapter1_archive(
+        self,
+        zip_path: Path,
+        *,
+        modes: Sequence[str] = ("sast", "sca"),
+        include_sarif: bool = False,
+    ) -> Dict[str, Any]:
+        from adapters.adapter1.bridge import analyze_zip_archive
+        from adapters.adapter1.deps import LocalAdvisoryProvider
+        from adapters.adapter1.upload import UploadLimits, UploadValidationError
+
+        ws_root = self.workspace_root / ".tmp" / "adapter1-ws"
+        ws_root.mkdir(parents=True, exist_ok=True)
+        limits = UploadLimits(
+            max_files=2000,
+            max_file_bytes=5 * 1024 * 1024,
+            max_total_bytes=50 * 1024 * 1024,
+            max_depth=16,
+            max_compression_ratio=100.0,
+        )
+        try:
+            result = analyze_zip_archive(
+                zip_path,
+                limits=limits,
+                temp_root=ws_root,
+                modes=modes,
+                sca_provider=LocalAdvisoryProvider(),
+                enable_semgrep=False,
+                include_sarif=include_sarif,
+            )
+        except UploadValidationError as exc:
+            raise ServiceError(400, exc.code, exc.message)
+        return {
+            **result,
+            "findings": [f.model_dump(mode="json") for f in result["findings"]],
+        }
+
+    # ---------------------------------------- Adapter 3 M1 (Schedules/History)
+    @staticmethod
+    def _parse_iso_ts(value: Optional[str], field_name: str) -> Optional[datetime]:
+        if value is None:
+            return None
+        try:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_TIMESTAMP", f"Invalid ISO-8601 {field_name}: {value!r}") from exc
+        if dt.tzinfo is None:
+            raise ServiceError(400, "NAIVE_TIMESTAMP", f"{field_name} must include timezone offset or 'Z'.")
+        return dt.astimezone(timezone.utc)
+
+    def get_adapter3_status(self) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import adapter3_readiness_status
+
+        return adapter3_readiness_status()
+
+    async def create_adapter3_schedule(self, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import OverlapPolicy, ScheduleTriggerType
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store, DuplicateScheduleError
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            sched = ScanScheduler(store)
+            try:
+                rec, created = await sched.create_schedule(
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    scope_ref=req.scope_ref,
+                    target_ref=req.target_ref,
+                    trigger_type=ScheduleTriggerType(req.trigger_type),
+                    cadence_expr=req.cadence_expr,
+                    adapters=req.adapters,
+                    idempotency_key=req.idempotency_key,
+                    created_by=req.created_by,
+                    overlap_policy=OverlapPolicy(req.overlap_policy),
+                    enabled=req.enabled,
+                    next_run_at=self._parse_iso_ts(req.next_run_at, "next_run_at"),
+                )
+            except DuplicateScheduleError as exc:
+                raise ServiceError(409, "DUPLICATE_SCHEDULE", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_SCHEDULE", str(exc))
+            return {"schedule": rec.model_dump(mode="json"), "created": created}
+        finally:
+            await store.close()
+
+    async def list_adapter3_schedules(
+        self, *, tenant_id: str, workspace_id: str, status: Optional[str] = None
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import ScheduleStatus
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store
+
+        st = None
+        if status:
+            try:
+                st = ScheduleStatus(status.strip().upper())
+            except ValueError as exc:
+                raise ServiceError(400, "INVALID_STATUS", f"Unknown schedule status: {status!r}") from exc
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await ScanScheduler(store).list_schedules(
+                tenant_id=tenant_id, workspace_id=workspace_id, status=st
+            )
+            return {"schedules": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def get_adapter3_schedule(
+        self, schedule_id: str, *, tenant_id: str, workspace_id: str
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rec = await ScanScheduler(store).get_schedule(
+                schedule_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+            if rec is None:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", f"Schedule not found: {schedule_id}")
+            return {"schedule": rec.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def update_adapter3_schedule(self, schedule_id: str, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import OverlapPolicy, ScheduleStatus
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import (
+            Adapter3Store,
+            DuplicateScheduleError,
+            InvalidScheduleStateError,
+            ScheduleNotFoundError,
+        )
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            try:
+                rec = await ScanScheduler(store).update_schedule(
+                    schedule_id,
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    actor=req.actor,
+                    cadence_expr=req.cadence_expr,
+                    next_run_at=self._parse_iso_ts(req.next_run_at, "next_run_at"),
+                    enabled=req.enabled,
+                    status=ScheduleStatus(req.status) if req.status else None,
+                    overlap_policy=OverlapPolicy(req.overlap_policy) if req.overlap_policy else None,
+                )
+            except ScheduleNotFoundError as exc:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", str(exc))
+            except (DuplicateScheduleError, InvalidScheduleStateError) as exc:
+                raise ServiceError(409, "SCHEDULE_CONFLICT", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_SCHEDULE", str(exc))
+            return {"schedule": rec.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def cancel_adapter3_schedule(self, schedule_id: str, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store, ScheduleNotFoundError
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            try:
+                rec = await ScanScheduler(store).cancel_schedule(
+                    schedule_id,
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    actor=req.actor,
+                    reason=req.reason,
+                )
+            except ScheduleNotFoundError as exc:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", str(exc))
+            return {"schedule": rec.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def record_adapter3_execution(self, schedule_id: str, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store, ScheduleNotFoundError
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            try:
+                rec, created = await ScanScheduler(store).record_execution(
+                    schedule_id=schedule_id,
+                    tenant_id=req.tenant_id,
+                    workspace_id=req.workspace_id,
+                    state=req.state,
+                    idempotency_key=req.idempotency_key,
+                    actor=req.actor,
+                    started_at=self._parse_iso_ts(req.started_at, "started_at"),
+                    finished_at=self._parse_iso_ts(req.finished_at, "finished_at"),
+                    triggered_by_event_id=req.triggered_by_event_id,
+                    notes=req.notes,
+                )
+            except ScheduleNotFoundError as exc:
+                raise ServiceError(404, "SCHEDULE_NOT_FOUND", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_EXECUTION", str(exc))
+            return {"execution": rec.model_dump(mode="json"), "created": created}
+        finally:
+            await store.close()
+
+    async def list_adapter3_executions(
+        self, schedule_id: str, *, tenant_id: str, workspace_id: str
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.scheduler import ScanScheduler
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await ScanScheduler(store).list_executions(
+                schedule_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+            return {"executions": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def compare_adapter3_regressions(self, req: Any) -> Dict[str, Any]:
+        from adapters.adapter3.contracts import HistoricalObservation
+        from adapters.adapter3.regression import RegressionAdapter
+        from adapters.adapter3.store import Adapter3Store
+        from core_engine import FindingStatus, ObservationStatus
+
+        try:
+            base = [
+                HistoricalObservation(
+                    record_key=o.record_key,
+                    source_type=o.source_type,
+                    observation_status=ObservationStatus(o.observation_status),
+                    upstream_status=FindingStatus(o.upstream_status) if o.upstream_status else None,
+                    authoritative_upstream=o.authoritative_upstream,
+                    source_revision=o.source_revision,
+                    observed_at=self._parse_iso_ts(o.observed_at, "observed_at"),
+                    provenance=o.provenance,
+                )
+                for o in req.baseline
+            ]
+            curr = [
+                HistoricalObservation(
+                    record_key=o.record_key,
+                    source_type=o.source_type,
+                    observation_status=ObservationStatus(o.observation_status),
+                    upstream_status=FindingStatus(o.upstream_status) if o.upstream_status else None,
+                    authoritative_upstream=o.authoritative_upstream,
+                    source_revision=o.source_revision,
+                    observed_at=self._parse_iso_ts(o.observed_at, "observed_at"),
+                    provenance=o.provenance,
+                )
+                for o in req.current
+            ]
+        except (ValidationError, ValueError) as exc:
+            raise ServiceError(400, "INVALID_OBSERVATION", str(exc))
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            snap, created = await RegressionAdapter(store).compare_and_persist(
+                tenant_id=req.tenant_id,
+                workspace_id=req.workspace_id,
+                project_id=req.project_id,
+                baseline_revision=req.baseline_revision,
+                current_revision=req.current_revision,
+                baseline=base,
+                current=curr,
+                idempotency_key=req.idempotency_key,
+                actor=req.actor,
+            )
+            return {"snapshot": snap.model_dump(mode="json"), "created": created}
+        finally:
+            await store.close()
+
+    async def list_adapter3_snapshots(
+        self, *, tenant_id: str, workspace_id: str, project_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_comparison_snapshots(
+                tenant_id=tenant_id, workspace_id=workspace_id, project_id=project_id
+            )
+            return {"snapshots": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def get_adapter3_snapshot(
+        self, snapshot_id: str, *, tenant_id: str, workspace_id: str
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            snap = await store.get_comparison_snapshot(
+                snapshot_id, tenant_id=tenant_id, workspace_id=workspace_id
+            )
+            if snap is None:
+                raise ServiceError(404, "SNAPSHOT_NOT_FOUND", f"Snapshot not found: {snapshot_id}")
+            return {"snapshot": snap.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def list_adapter3_audit(
+        self, *, tenant_id: str, workspace_id: str, limit: int = 100
+    ) -> Dict[str, Any]:
+        from adapters.adapter3.store import Adapter3Store
+
+        store = Adapter3Store(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_audit_events(
+                tenant_id=tenant_id, workspace_id=workspace_id, limit=limit
+            )
+            return {"events": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    # ------------------------------------ Platform Governance & Offline Replay
+    @staticmethod
+    def _gov_role(raw_role: Optional[str]):
+        from platform_governance.rbac import Role, parse_role
+
+        try:
+            return parse_role(raw_role, default=Role.ADMIN)
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_ROLE", f"Invalid RBAC role: {raw_role!r}") from exc
+
+    def get_governance_status(self) -> Dict[str, Any]:
+        from ailook_cli.cli import build_platform_status
+        from platform_governance.replay import list_offline_fixtures
+
+        st = build_platform_status()
+        st["fixtures"] = list_offline_fixtures()
+        return st
+
+    async def create_governance_scope(self, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeGovernanceRecord,
+            TargetInventoryItem,
+            require_permission,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.MANAGE_SCOPES)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        now = datetime.now(timezone.utc)
+        try:
+            rec = ScopeGovernanceRecord(
+                scope_id=req.scope_id,
+                workspace_id=req.workspace_id,
+                name=req.name,
+                authorized_owner=req.authorized_owner,
+                authorization_reference=req.authorization_reference,
+                valid_from=self._parse_iso_ts(req.valid_from, "valid_from"),
+                valid_until=self._parse_iso_ts(req.valid_until, "valid_until"),
+                targets=[TargetInventoryItem(**t.model_dump()) for t in req.targets],
+                exclusions=list(req.exclusions),
+                created_by=req.actor,
+                created_at=now,
+                updated_at=now,
+            )
+        except (ValidationError, ValueError) as exc:
+            raise ServiceError(400, "INVALID_SCOPE", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            saved = await store.create_scope(rec, actor=req.actor, role=role.value)
+            return {"scope": {**saved.model_dump(mode="json"), "authorization_status": saved.authorization_status()}}
+        except Exception as exc:
+            if "UNIQUE constraint" in str(exc):
+                raise ServiceError(409, "DUPLICATE_SCOPE", f"Scope '{req.scope_id}' already exists.")
+            raise
+        finally:
+            await store.close()
+
+    async def list_governance_scopes(self, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_scopes(workspace_id=workspace_id)
+            return {
+                "scopes": [
+                    {**r.model_dump(mode="json"), "authorization_status": r.authorization_status()}
+                    for r in rows
+                ]
+            }
+        finally:
+            await store.close()
+
+    async def get_governance_scope(self, scope_id: str, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            sc = await store.get_scope(scope_id, workspace_id=workspace_id)
+            if sc is None:
+                raise ServiceError(404, "SCOPE_NOT_FOUND", f"Scope not found: {scope_id}")
+            return {"scope": {**sc.model_dump(mode="json"), "authorization_status": sc.authorization_status()}}
+        finally:
+            await store.close()
+
+    async def update_governance_scope(self, scope_id: str, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeNotFoundError,
+            TargetInventoryItem,
+            require_permission,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.MANAGE_SCOPES)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            try:
+                upd = await store.update_scope(
+                    scope_id,
+                    workspace_id=req.workspace_id,
+                    actor=req.actor,
+                    role=role.value,
+                    change_summary=req.change_summary,
+                    name=req.name,
+                    authorized_owner=req.authorized_owner,
+                    authorization_reference=req.authorization_reference,
+                    valid_from=self._parse_iso_ts(req.valid_from, "valid_from") if req.valid_from else None,
+                    valid_until=self._parse_iso_ts(req.valid_until, "valid_until") if req.valid_until else None,
+                    targets=[TargetInventoryItem(**t.model_dump()) for t in req.targets] if req.targets is not None else None,
+                    exclusions=list(req.exclusions) if req.exclusions is not None else None,
+                )
+            except ScopeNotFoundError as exc:
+                raise ServiceError(404, "SCOPE_NOT_FOUND", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_SCOPE", str(exc))
+            return {"scope": {**upd.model_dump(mode="json"), "authorization_status": upd.authorization_status()}}
+        finally:
+            await store.close()
+
+    async def get_governance_scope_history(self, scope_id: str, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            revs = await store.list_scope_revisions(scope_id, workspace_id=workspace_id)
+            return {"revisions": [r.model_dump(mode="json") for r in revs]}
+        finally:
+            await store.close()
+
+    async def create_governance_session(self, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            ExpiredScopeError,
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeNotFoundError,
+            require_permission,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.WRITE_SESSIONS)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            try:
+                sess = await store.create_session(
+                    workspace_id=req.workspace_id,
+                    project_id=req.project_id,
+                    name=req.name,
+                    scope_id=req.scope_id,
+                    actor=req.actor,
+                    role=role.value,
+                    session_id=req.session_id,
+                    metadata=req.metadata,
+                    allow_expired_inspection=req.allow_expired_inspection,
+                )
+            except ScopeNotFoundError as exc:
+                raise ServiceError(404, "SCOPE_NOT_FOUND", str(exc))
+            except ExpiredScopeError as exc:
+                raise ServiceError(409, "SCOPE_EXPIRED", str(exc))
+            return {"session": sess.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def list_governance_sessions(self, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_sessions(workspace_id=workspace_id)
+            return {"sessions": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def get_governance_session(self, session_id: str, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            sess = await store.get_session(session_id, workspace_id=workspace_id)
+            if sess is None:
+                raise ServiceError(404, "SESSION_NOT_FOUND", f"Session not found: {session_id}")
+            return {"session": sess.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def list_governance_session_findings(
+        self,
+        session_id: str,
+        *,
+        workspace_id: str,
+        severity: Optional[str] = None,
+        status: Optional[str] = None,
+        source: Optional[str] = None,
+        cwe_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_session_findings(
+                workspace_id=workspace_id,
+                session_id=session_id,
+                severity=severity,
+                status=status,
+                source=source,
+                cwe_id=cwe_id,
+            )
+            return {"findings": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def list_governance_session_audit(
+        self, session_id: str, *, workspace_id: str, limit: int = 100
+    ) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_audit_events(
+                workspace_id=workspace_id, session_id=session_id, limit=limit
+            )
+            return {"events": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def run_governance_replay(self, fixture_id: str, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            ExpiredScopeError,
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeNotFoundError,
+            SessionNotFoundError,
+            require_permission,
+            run_offline_fixture_replay,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.RUN_OFFLINE_REPLAY)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            try:
+                return await run_offline_fixture_replay(
+                    store,
+                    fixture_id=fixture_id,
+                    workspace_id=req.workspace_id,
+                    session_id=req.session_id,
+                    actor=req.actor,
+                    role=role.value,
+                )
+            except (SessionNotFoundError, ScopeNotFoundError) as exc:
+                raise ServiceError(404, "NOT_FOUND", str(exc))
+            except ExpiredScopeError as exc:
+                raise ServiceError(409, "SCOPE_EXPIRED", str(exc))
+            except ValueError as exc:
+                raise ServiceError(400, "INVALID_FIXTURE", str(exc))
+        finally:
+            await store.close()

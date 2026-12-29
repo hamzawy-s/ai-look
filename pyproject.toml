@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-look"
+version = "1.0.0"
+description = "AI Look — lifecycle-wide application security platform and offline administrative CLI"
+requires-python = ">=3.10"
+
+[project.scripts]
+ai-look = "ailook_cli.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ailook_cli*", "platform_governance*", "adapters*", "ai_intelligence*", "api*", "reporting*"]

@@ -2,270 +2,391 @@
 
 # AI Look
 
-### An AI-Augmented, Lifecycle-Wide Web Application Security Assessment Platform
+**Lifecycle-Wide Application Security Engineering, Governance & Evidence Platform**
 
-![Phases 0–25 accepted](https://img.shields.io/badge/Phases%200%E2%80%9325-Accepted-691A26)
 ![Python 3.10](https://img.shields.io/badge/Python-3.10-36454F?logo=python&logoColor=white)
-[![GitHub stars](https://img.shields.io/github/stars/hamzawy-s/ai-look?style=flat&color=691A26)](https://github.com/hamzawy-s/ai-look/stargazers)
+![FastAPI + React 19](https://img.shields.io/badge/Platform-FastAPI%20%2B%20React%2019-1F6FEB)
+![Adapter 3: Frozen at M1](https://img.shields.io/badge/Adapter%203-Frozen%20at%20M1-6E7781)
+![Release Prep](https://img.shields.io/badge/Status-Release%20Preparation-8250DF)
 
-AI Look combines deterministic security checks with structured evidence, finding lifecycle management, coverage tracking, reporting, and AI-assisted explanation. Security evidence remains authoritative: AI can help explain findings and remediation, but does not independently confirm vulnerabilities or change technical findings.
+Deterministic verification and Core Engine findings remain authoritative. AI models provide optional, advisory-only explanations, structured reporting, and citation retrieval.
 
-[Architecture](#architecture) · [Workflow](#assessment-workflow) · [Capabilities](#implemented-capabilities) · [Setup](#installation) · [Testing](#testing) · [Limitations](#current-limitations)
+[Capabilities](#4-capability-status) · [Architecture](#6-architecture-overview) · [CLI](#9-cli-overview) · [Setup](#11-local-development-setup) · [AI & Models](#14-ai-intelligence-and-model-governance) · [Documentation](docs/README.md)
 
 </div>
 
 ---
 
-## Overview
+## 1. Overview
 
-Security assessment tools often blur the distinction between a suspicious response and a verified vulnerability. AI Look keeps those stages separate. Authorized adapters execute bounded checks, retain request and response evidence, and report unverified observations as candidates. Only confirmed Core Findings enter the finding lifecycle and its AI analysis path.
+**AI Look** is an engineering platform for authorized application security assessment, finding lifecycle governance, static/dynamic evidence correlation, bilingual (English/Arabic) reporting, and optional advisory AI explanation.
 
-The repository contains a shared Core Engine, scope and HTTP request controls, independent adapter families, assessment orchestration, persistent autonomous missions, passive browser/HAR application state intelligence, declarative multi-identity authorization intelligence, multi-model specialist orchestration, competitive evaluation benchmarking, coverage collection, and JSON/CSV/SARIF 2.1.0 exporters. `main.py` supports both zero-arg Core initialization and the scope-required `assess`, `retest`, and `mission` (`run`/`resume`/`status`) CLI subcommands.
+---
 
-## Core engineering principles
+## 2. What Problem It Addresses
 
-- **Deterministic evidence:** adapter observations, response data, and lifecycle rules drive security conclusions.
-- **AI assistance:** AI supports explanation and remediation for eligible findings; it is not a verification engine.
-- **Explicit authorization:** scope checks fail closed before network access.
-- **Shared execution controls:** implemented HTTP detectors use one adapter request path, a shared per-scan `BudgetManager`, and the Phase 3 `RequestEngine`.
-- **Candidate separation:** candidates remain distinct from confirmed Core Findings, persistence, and confirmed-finding AI tasks.
-- **Stable identity and coverage:** fingerprints support lifecycle tracking; coverage preserves present, absent, blocked, error, skipped, and inconclusive outcomes.
-- **Evidence hygiene:** sensitive request and response material is redacted before it is retained or reported.
+Security tooling frequently conflates unverified observations with confirmed vulnerabilities, mixes AI prose with authoritative decisions, or loses evidence provenance between scans. AI Look enforces strict architectural boundaries so that:
 
-## Architecture
+- **Deterministic Core Engine records** govern `status`, `severity`, `cwe_id`, `cvss_score`, and `fingerprint`.
+- **Candidates and observations** stay separated from confirmed findings.
+- **Offline administration and fixture replay** are isolated from live authorized assessment workflows.
+- **Optional AI assistance** enhances explanation and remediation without authority to confirm vulnerabilities or alter scope.
+
+---
+
+## 3. Key Architecture Characteristics
+
+- **Authoritative Core Engine (`core_engine.py`):** Single source of truth for canonical `Finding` schemas, SHA-256 deduplication fingerprints, lifecycle transitions, and SQLite persistence.
+- **Fail-Closed Scope Controls:** Explicit authorization metadata and scope checks reject out-of-scope targets before network reservation.
+- **Distinct Adapter Families:** Adapter 1 (static analysis & SCA), Adapter 2 (authorized DAST & dynamic verification), and Adapter 3 (continuous security bookkeeping — frozen at M1).
+- **Advisory-Only AI Layer:** Structured EN/AR templates, Hybrid RAG with CWE-filtered citations, cache-first authoritative lookups, encrypted provider vault, and opt-in QLoRA adapters — never authoritative security decisions.
+- **Loopback Web Console & Offline CLI:** Local FastAPI + React 19 interface (`Obsidian Telemetry`) and a unified offline administrative CLI (`ai-look`).
+- **Evidence Hygiene:** Secret redaction prior to storage and HTML escaping across exported reports (including Arabic RTL HTML).
+
+---
+
+## 4. Capability Status
+
+Status labels follow the unified vocabulary in [`docs/README.md`](docs/README.md).
+
+| Component | Status | Summary |
+|---|---|---|
+| **Core Engine (`core_engine.py`)** | Implemented & Verified | Protected baseline (`ea9aee4`). Canonical findings, fingerprints, lifecycle, persistence. |
+| **Adapter 1 — Upload, SAST, SCA, SARIF** | Implemented & Verified | Hardened ZIP/dir upload, offline Python AST SAST, bounded JS/TS/PHP checks, PyPI/npm/Packagist SCA (`KnowledgeService.lookup_osv()`), SARIF 2.1.0 + `SourceHintBundle` bridge, `/api/v1/adapter1/*`. Optional isolated Semgrep supported (`enable_semgrep=False` default). |
+| **Adapter 1 — `DockerSandbox`** | Deferred / Unavailable | `available=False`, raises `NotImplementedError`. Untrusted code is never executed. |
+| **Adapter 2 — DAST & Verifiers (Phases 0–25)** | Implemented & Verified | Protected baseline. ScopeEngine, RequestEngine, BudgetManager, SQLi/XSS/CMDi/SSRF/LFI/Path Traversal verifiers, Authz Matrix, Mission DAG, App Intelligence, Benchmark Platform. Excluded from non-scanning CI. |
+| **Adapter 2 — Deferred Items** | Deferred / Unavailable | `SESSION_MANAGEMENT_WEAKNESS` and `WEAK_TLS_CONFIGURATION` (`BLOCKED_BY_DESIGN`); `MODE_E_EXTERNAL_PLATFORM` (`UNAVAILABLE`). |
+| **Adapter 3 — Continuous Security Partner** | Frozen (M1 Only) | M1 SQLite schedule store & historical regression bookkeeping implemented (`ddf5442`). **Frozen and unmodified**; M2 (Event Bus outbox), M3 (Monitoring SDK), and M4 (full UI/reporting) are not implemented. |
+| **Scope Governance, RBAC & Offline CLI** | Implemented & Verified | Persistent SQLite scopes (`activates_network_operations: false`), offline sessions, workspace isolation, RBAC (`viewer`/`analyst`/`admin`), synthetic fixture replay, `/api/v1/governance/*`, `ai-look` CLI. |
+| **FastAPI Backend (`api/`)** | Implemented & Verified | Local loopback API with Host/Origin/CSRF/CSP guards, 6-state enrichment, report export, and governance routes. |
+| **React Web Platform (`website/`)** | Implemented & Verified | React 19 + Vite + TypeScript console with dashboards, AI Control Center, Reports History, Benchmark Center, and Adapter status views. |
+| **AI Intelligence — RAG, Knowledge & Report Engine** | Implemented & Verified | Hybrid RAG (BM25 + TF-IDF + RRF + rerank, EN+AR), cache-first NVD/CWE/KEV/EPSS/OSV lookup, operator-triggered updater, EN/AR templates, CWE citation filter, encrypted provider vault. |
+| **AI Intelligence — QLoRA v1 Explainer** | Implemented (Opt-In / Local GPU) | Bilingual EN/AR contract-explainer baseline (`run-20261229-qwen25-1.5b-r16-s42`, weights gitignored). |
+| **AI Intelligence — QLoRA v2 & Classifier Stage-1** | Experimental (Disabled by Default) | Local research pilots on defensively curated `PentesterFlow/OffsecCyber` (weights gitignored). |
+| **AI Intelligence — Classical ML Triage** | Partially Implemented | Stdlib JSON runtime verified with synthetic tests; `models/ml_triage.json` artifact absent pending licensing review. |
+| **AI Intelligence — Multi-Agent & Critic** | Experimental (Disabled by Default) | Presets never enable multi-agent orchestration or independent critic. |
+| **OpenRouter (`z-ai/glm-5.3:free`) / Groq** | Implemented (Opt-In / Local GPU) | Opt-in external providers. OpenRouter live calls hit shared free-tier `HTTP 429` (`0/3`, `$0.00`); `GROQ_API_KEY` unset by default. |
+| **Docker Lab (`lab/docker-compose.yml`)** | Implemented & Verified | Unmodified controlled local lab definitions (excluded from CI and never auto-probed). |
+| **Non-Scanning CI (`.github/workflows/quality-gate.yml`)** | Implemented & Verified | Python 3.10 + Node 22 zero-skip checks (syntax, imports, config, doc links, 15 pytest suites, `tsc`, Vitest, Vite build). |
+| **Root `LICENSE` & SBOM** | Deferred / Pending Team Decision | Hygiene docs (`NOTICE`, `CONTRIBUTING.md`, `SECURITY.md`, `CITATION.cff`) added; root `LICENSE` remains pending project-owner decision. |
+
+---
+
+## 5. Main Features
+
+- **Canonical Finding Lifecycle:** Deduplicated SHA-256 fingerprints, evidence provenance tracking, `OPEN` / `CONFIRMED` / `FIXED` / `REOPENED` lifecycle, and preserved `NOT_TESTED` semantics.
+- **Static Ingestion & Source Hints (Adapter 1):** Safe archive extraction (streaming byte cap, symlink/ADS/reserved-name guards), offline Python AST taint analysis, multi-ecosystem SCA, SARIF 2.1.0 export, and `SourceHintBundle` compatibility.
+- **Authorized Assessment Architecture (Adapter 2):** Scope-enforced HTTP transport with DNS pinning, shared per-scan budgets, deterministic verifiers (loopback-gated for active lab checks), persistent Mission Controller DAG, and passive HAR/Playwright state graphs.
+- **Offline Governance & Replay:** Administrative scope inventories, expiry enforcement, immutable revision history, RBAC role guards, workspace isolation, and deterministic synthetic fixture replay.
+- **Bilingual Reporting & Exports:** JSON, CSV, text, Markdown, SARIF 2.1.0, and XSS-escaped HTML exports supporting English (`ltr`) and Arabic (`rtl`).
+- **AI Control Center & Honest Telemetry:** Runtime presets (`fastest` default, `balanced`, `highest_accuracy`), 6-state enrichment reporting (`ready`/`available`/`unavailable`/`disabled`/`experimental`/`failed`), and explicit fallback provenance.
+
+---
+
+## 6. Architecture Overview
 
 ```mermaid
 flowchart TD
-    A[Authorized target and scan context] --> B[Security adapters]
-    B --> C[Base adapter execute_request]
-    C --> D{Scope Engine}
-    D -->|authorized| E[Shared per-scan BudgetManager and concurrency gate]
-    D -->|rejected| X[Skipped outcome; no request]
-    E --> F[Phase 3 RequestEngine]
-    F --> G[SQLi, XSS, WAF, and other adapter results]
-    G --> H[AdapterScanResult]
-    H --> I[AssessmentOrchestrator]
-    I --> J[CoverageCollector]
-    I --> S[AssetInventory and ExplorationLedger]
-    I --> K{Result type}
-    K -->|DetectionCandidate| L[Candidate assessment report]
-    K -->|Confirmed Core Finding| M[Existing FindingsPipeline]
-    M --> N[Finding lifecycle and persistence]
-    M --> O[Eligible AI explanation and remediation]
-    J --> P[Assessment report]
-    S --> P
-    L --> P
-    N --> P
-    O --> P
+    OP["Operator / Developer"] --> CLI["Offline Administrative CLI\n(ailook_cli / ai-look)"]
+    OP --> UI["React 19 Web Console\n(website/)"]
+    UI --> API["FastAPI Loopback Backend\n(api/ — CSRF, Origin, Host, CSP)"]
+
+    CLI --> GOV["Platform Governance & RBAC\n(platform_governance/)"]
+    API --> GOV
+
+    API --> A1["Adapter 1: SAST, SCA, Upload, SARIF\n(DockerSandbox: Deferred)"]
+    OP -.->|"python main.py assess/retest/mission\n(explicit scope required)"| A2["Adapter 2: Authorized DAST\n(Phases 0–25, Protected)"]
+
+    A1 --> CORE["Core Engine (core_engine.py)\nSOLE AUTHORITY: Finding, Status, Severity, CWE, CVSS"]
+    A2 --> CORE
+    GOV --> CORE
+
+    CORE --> A3["Adapter 3: Continuous Partner\nFROZEN at M1 (Bookkeeping Only)\nM2–M4 Not Implemented"]
+    CORE --> REP["Reporting & Exports\n(JSON, CSV, MD, SARIF 2.1.0, EN/AR HTML)"]
+
+    CORE -.->|"read-only context"| AI["AI Intelligence Layer (Advisory Only)\nHybrid RAG · KnowledgeService · Encrypted Vault\nQLoRA v1/v2/Classifier (Opt-In, Gitignored)"]
+    AI -.->|"advisory explanations\n+ CWE-filtered citations"| REP
 ```
 
-For a multi-adapter scan, create one `BudgetManager` and inject the same instance into each detector. The request engine performs its own scope, DNS, pinning, redirect, response-size, and transport controls.
-
-## Assessment workflow
-
-1. The caller supplies an authorized target, scan identity, scope, and request engine.
-2. Scope validation checks each request before the adapter can reserve budget or send it.
-3. Adapters execute through `BaseVulnerabilityAdapter.execute_request`, using the scan’s shared budget and concurrency gate.
-4. The Phase 3 Request Engine performs controlled HTTP transport and returns structured response metadata.
-5. Adapters produce findings only where evidence supports confirmation; otherwise, they return typed candidates or non-present test outcomes.
-6. Evidence retains request context, response metadata, and redacted snippets.
-7. `AssessmentOrchestrator` records deduplicated coverage through `CoverageCollector`.
-8. Only confirmed Core Findings enter `FindingsPipeline`, persistence, lifecycle handling, and eligible AI analysis. Candidates remain separate.
-9. `Reporter` exports findings, candidate evidence and verification requirements, and per-test coverage records.
-
-## Implemented capabilities
-
-| Area | Current behavior |
-|---|---|
-| Core lifecycle | Stable fingerprints, persistence, lifecycle handling, coverage-aware processing, and status-gated AI tasks. |
-| Scope and request handling | Strict URL and host checks, explicit scope enforcement, DNS validation and IP pinning, controlled redirects, credential stripping across origins, bounded responses, and transport metadata. |
-| SQL Injection | The explicit Phase 5 workflow uses repeated baseline and read-only `AND` TRUE/FALSE controls; it does not call the legacy quote-breakout, `OR`, timing, or UNION probes. Candidates go through a separate repeated verifier, and only a matching **VERIFIED** report can promote one. |
-| Cross-Site Scripting | The explicit Phase 6 `AssessmentOrchestrator.assess_xss()` workflow screens GET query inputs with an inert marker and verifies supported HTML body reflections in isolated Chromium. Only exact browser proof can promote a matching candidate. Legacy scans and unsupported contexts remain candidate-only. |
-| WAF | Harmless baseline, query-marker, and header-marker probes can produce an informational vendor observation. An HTTP status alone is insufficient. |
-| Backend fingerprinting | Passive signals from explicit response headers; no active fingerprinting requests. |
-| Asset Intelligence & Surface Discovery | Phase 7 `AssetInventory` (10 canonical SHA-256 asset types, fail-closed `ScopeEngine` classification, typed relationships), zero-network `PassiveAssetExtractor`, and bounded `TargetSurfaceDiscoveryAdapter` (`MAX_DISCOVERY_REQUESTS = 16`) routed through `execute_request()`. |
-| Exploration & Hypothesis Ledger | Phase 7 `ExplorationLedger` (`GOAL`, `INTENT`, `HYPOTHESIS`, `OBSERVATION`, `EVIDENCE`, `CANDIDATE`, `FINDING_REF`), 128-bit `claim_token` CAS fencing, anti-loop close/reopen rules, deterministic proof gates, `UntrustedDataEnvelope`, and `aiosqlite` `AssessmentLedgerStore` with SHA-256 integrity checks. |
-| Command Injection | First-class Phase 16 `COMMAND_INJECTION` (`CWE-78`) chain (`cmd.py`, `cmd_verification.py`, `assess_cmdi`) hard-gated to loopback + `allow_lab_cmdi=True` + `LAB_FIXTURE` scope, using split-nonce `printf` canaries across 2 interleaved rounds (6 bounded exchanges). |
-| SSRF, LFI, Path Traversal | Loopback-only, fixture-gated deterministic verifiers (`lab.ssrf`, `lab.lfi`, `lab.path_traversal`) using owned callback listeners and disposable sentinel files; OS paths and metadata endpoints blocked. |
-| Autonomous Pipeline & Retest | Phase 17–19 `Adapter2PipelineRunner` registers **25** governed tools in `ToolRegistry` (including `OPERATOR_REQUIRED` `external.nuclei.observe`) wired through `AutonomousPlanner`, `WorkerCoordinator`, `AssessmentOrchestrator`, `--session-file` / `--session-identity` / `--authz-specs` / `--ai-config`, and `build_default_retest_runners()` (26 finding types incl. BOLA/BFLA/BROKEN_AUTH) via `main.py assess` and `main.py retest`. |
-| Mission Controller (Phase 21) | `MissionController` / `MissionStore` (SQLite WAL, `PRAGMA foreign_keys=ON`): explicit state transitions, DAG `MissionTask`s with DFS cycle detection & SHA-256 idempotency, 128-bit CAS fencing tokens, checkpoints, scope-drift guard, crash recovery, and `MissionDashboardReadModel` UI contract. |
-| Browser & App Intelligence (Phase 22) | Strictly passive `GovernedTrafficRecorder` (HAR + Playwright events, pre-persistence secret redaction), SQLite `ApplicationStateGraph` (`{id}` API template normalization, visibility classification), and `DiscoveryIntelligenceAnalyzer`. |
-| Multi-Identity Authz (Phase 23) | `DeclarativeAuthzSpec` (`extra="forbid"`) + `AuthzIntelligenceVerifier` (2-round object/owner proof, anti-status-only & SPA fallback guards) wired into `authz.matrix`, `retest.py`, and CLI `--authz-specs`. |
-| Multi-Model Orchestration (Phase 24) | `MultiAgentOrchestrator` (7 strict-schema specialist roles, distinct Critic model, bounded schema-repair retry, `ModelPerformanceRegistry`, `FrontierModelReadinessRegistry`, `authoritative_security_decision=False` enforced in code). |
-| Competitive Benchmarking (Phase 25) | `ailook-eval-v1` dataset (12 scenarios, modality-separated), Modes A–E (`MODE_E_EXTERNAL_PLATFORM` honestly `UNAVAILABLE`), 14 denominator-documented metrics, and repeated-trial `BenchmarkRunner`. |
-| Exposure Validation | Phase 19/20 `ExposureAssessor` requires per-category content signatures (JSON OpenAPI/Swagger, Swagger UI bundle, `KEY=VALUE`, Prometheus/JSON debug, non-HTML backup/repo) and rejects SPA fallback shells (Juice Shop / crAPI). |
-| Orchestration and reporting | Deduplicated coverage, confirmed-finding lifecycle integration, asset/ledger snapshots, and separate candidate reporting. |
-
-## Project progress
-
-| Phase | Description | Status |
-|---|---|---|
-| Phase 0 | Core lifecycle corrections | **Accepted** |
-| Phase 1 | Adapter contract and coverage | **Accepted** |
-| Phase 2 | Scope engine | **Accepted** |
-| Phase 3 | Request engine | **Accepted** |
-| Phase 4 | Unified execution and orchestration | **Accepted** |
-| Phase 5 | Safe SQLi verification and confidence validation | **Accepted** |
-| Phase 6 | Safe reflected XSS verification and browser execution proof | **Accepted** |
-| Phase 7 | Assessment session, asset intelligence & persistent exploration ledger | **Accepted** (PR #6, `0dd33d4`) |
-| Phase 8 | Shared model-agnostic provider manager, encrypted secrets, router & fine-tune prep | **Accepted** (PR #7, `c1f7364`) |
-| Phase 9 | Declarative tool registry, approval gates, bounded planner & specialist workers | **Accepted** (PR #8, `acd23f4`) |
-| Phase 10 | Scope authorization policy, encrypted session vault & multi-role authz matrix | **Accepted** (PR #9, `49d0612`) |
-| Phase 11 | Generalized verifier, expanded checks, WAF comparative & exposure assessors | **Accepted** (PR #10, `d3963be`) |
-| Phase 12 | Deterministic retest engine & optional Adapter 1 source-hint bridge | **Accepted** (PR #11, `0f58c28`) |
-| Phase 13 | Unified CLI, `main.py` fix, SARIF 2.1.0 export, lab manifests & Level 3 benchmarks | **Accepted** (PR #12, `cdd51d3`) |
-| Phase 14 | Host environment audit, Docker Compose isolation repair, lab scope & E2E scripts | **Accepted** (PR #13, `7fb1e4b`) |
-| Phase 15 | Canonical taxonomy, `OPEN_REDIRECT`, `GRAPHQL_AUTHORIZATION_WEAKNESS`, `PATH_TRAVERSAL` & coverage matrix | **Accepted** (PR #14, `4374c47`) |
-| Phase 16 | First-class safe loopback `COMMAND_INJECTION` verification chain | **Accepted** (PR #15, `b701b78`) |
-| Phase 17 | Unified 24-tool CLI pipeline runner, planner expansion & real retest runner wiring | **Accepted** (PR #16, `39f5d43`) |
-| Phase 18 | Governed authenticated CLI sessions (`--session-file`) & crAPI multi-account A/B tests | **Accepted** (PR #17, `85f1934`) |
-| Phase 19 | Governed Nuclei `v3.11.1` adapter (25 tools), tool inventory & SPA exposure signature fix | **Accepted** (PR #18, `cc69a48`) |
-| Phase 20 | Real-shell CMDi Docker fixture, WAF rule `990103`, 11 Docker E2E runs & Windows test harness | **Accepted** (PR #19, `3c43688`) |
-| Phase 21 | Autonomous Mission Controller, persistent task DAG, CAS leases, crash recovery & UI read model | **Accepted** (PR #20, `bdd944e`) |
-| Phase 22 | Passive browser/HAR traffic intelligence, redaction & `ApplicationStateGraph` | **Accepted** (PR #21, `4401864`) |
-| Phase 23 | Declarative multi-identity authorization intelligence, `authz.matrix` & retest wiring | **Accepted** (PR #22, `74134c3`) |
-| Phase 24 | Frontier multi-model specialist orchestration, independent critic & readiness registry | **Accepted** (PR #23, `97b3d23`) |
-| Phase 25 | Competitive evaluation dataset (`ailook-eval-v1`), 14 metrics, Modes A–E & docs reconciliation | **Implemented & verified** (`phase25/competitive-evaluation`, PR #24) |
-
-Phase 4–7 audits and unified architecture blueprints live under `docs/`:
-- [`docs/phase4-audit.md`](docs/phase4-audit.md), [`docs/phase5-audit.md`](docs/phase5-audit.md), [`docs/phase6-audit.md`](docs/phase6-audit.md), [`docs/phase7-audit.md`](docs/phase7-audit.md)
-- [`docs/adapter2-current-state-audit.md`](docs/adapter2-current-state-audit.md)
-- [`docs/adapter2-reference-repositories.md`](docs/adapter2-reference-repositories.md)
+See detailed design records:
+- [`docs/adapter1-architecture.md`](docs/adapter1-architecture.md)
 - [`docs/adapter2-unified-architecture.md`](docs/adapter2-unified-architecture.md)
-- [`docs/adapter2-roadmap.md`](docs/adapter2-roadmap.md)
+- [`docs/adapter3-architecture.md`](docs/adapter3-architecture.md) *(Frozen at M1)*
+- [`docs/web-platform-architecture.md`](docs/web-platform-architecture.md)
 
-## Repository structure
+---
 
-```text
-.
-├── adapters/
-│   ├── adapter1/                 # SAST and dependency analysis components
-│   ├── adapter2/                 # Scope-aware assessment adapters and orchestration
-│   │   └── payloads/
-│   ├── adapter3/                 # Scheduling and regression components
-│   └── shared/                   # Shared browser, JavaScript, and request helpers
-├── docs/
-│   ├── adapter2-current-state-audit.md
-│   ├── adapter2-reference-repositories.md
-│   ├── adapter2-roadmap.md
-│   ├── adapter2-unified-architecture.md
-│   ├── phase4-audit.md
-│   ├── phase5-audit.md
-│   ├── phase6-audit.md
-│   └── phase7-audit.md
-├── _legacy/                      # Archived historical regression test
-├── mobile/                       # Project placeholder
-├── notification/                 # In-process event bus
-├── reporting/                    # JSON and CSV report exporters
-├── tests/                         # Unit, regression, and controlled integration tests
-├── website/                       # Project placeholder
-├── config.yaml
-├── core_engine.py
-├── main.py
-├── pytest.ini
-├── requirements.txt
-└── requirements-dev.txt
+## 7. Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| **Backend & Core** | Python `3.10.11`, FastAPI `0.162.5`, Uvicorn `0.54.0`, Pydantic `>=2.0` (`2.14.3` dev), `aiosqlite` `0.22.1`, `httpx` `0.28.1` |
+| **Browser Verification (Optional)** | Playwright `1.65.2` + isolated Chromium runtime (Phase 6 Adapter 2 tests only) |
+| **Frontend (`website/`)** | React `19.0`, TypeScript `5.7`, Vite `6.2`, Tailwind CSS `4.0`, Recharts `2.15`, Framer Motion `12`, Lucide Icons, Vitest `3.0` |
+| **AI / Fine-Tuning (Optional Isolated Venv)** | `torch==2.6.0+cu124`, `transformers==4.53.3`, `peft==0.16.0`, `accelerate==1.8.1`, `bitsandbytes==0.48.2`, `safetensors` |
+| **Persistence & Standards** | SQLite (shared `data/lifecycle.db`), SARIF `2.1.0`, JSON/CSV/Markdown/HTML (EN LTR + AR RTL) |
+| **CI Quality Gate** | GitHub Actions (`ubuntu-latest`, Python `3.10`, Node.js `22`, strictly non-scanning) |
+
+---
+
+## 8. Component Breakdown
+
+| Directory / File | Responsibility | Documentation |
+|---|---|---|
+| `core_engine.py` | Authoritative `Finding` model, `DeduplicationEngine`, `DatabaseManager`, `FindingsPipeline` | [`docs/platform-completion-audit.md`](docs/platform-completion-audit.md) |
+| `adapters/adapter1/` | Archive upload, offline Python AST SAST, bounded JS/TS/PHP checks, SCA, SARIF/source-hint bridge, deferred `sandbox.py` | [`docs/adapter1-architecture.md`](docs/adapter1-architecture.md) |
+| `adapters/adapter2/` | Authorized DAST, scope/request/budget controls, verifiers, Mission DAG, App Intelligence, Authz Matrix, Benchmark Platform | [`docs/adapter2-final-handover-report.md`](docs/adapter2-final-handover-report.md) |
+| `adapters/adapter3/` | Persistent schedule store & historical regression bookkeeping (**Frozen at M1**) | [`docs/adapter3-architecture.md`](docs/adapter3-architecture.md) |
+| `adapters/shared/ai/` | Shared `ModelProviderManager` and Encrypt-then-MAC secret vault | [`docs/web-platform-architecture.md`](docs/web-platform-architecture.md) |
+| `ai_intelligence/` | Hybrid RAG, Knowledge Engine, ML triage runtime, enrichment, report engine, QLoRA pipeline, OpenRouter, benchmarks | [`docs/model-governance.md`](docs/model-governance.md) |
+| `platform_governance/` | Persistent scope governance, session registry, RBAC, config validator, synthetic fixture replay | [`docs/platform-completion-audit.md`](docs/platform-completion-audit.md) |
+| `ailook_cli/` | Unified offline administrative CLI (`ai-look` / `python -m ailook_cli`) | [`docs/cli-reference.md`](docs/cli-reference.md) |
+| `api/` | Loopback FastAPI application, security middleware, AI Control Center, governance & Adapter 1/3 M1 routes | [`docs/web-platform-architecture.md`](docs/web-platform-architecture.md) |
+| `website/` | React 19 Obsidian Telemetry web console | [`docs/web-platform-architecture.md`](docs/web-platform-architecture.md) |
+| `reporting/` | JSON, CSV, SARIF 2.1.0, and escaped HTML report exporters | [`docs/product-status.md`](docs/product-status.md) |
+| `lab/` | Controlled Docker Lab Compose definitions (unmodified; excluded from CI) | [`lab/README.md`](lab/README.md) |
+
+---
+
+## 9. CLI Overview
+
+AI Look exposes **three distinct command surfaces** so administrative actions, offline replay, and authorized Adapter 2 runs are never confused:
+
+1. **Administrative Commands (Offline Metadata Only):** `status`, `validate-config`, `scope`, `session`, `findings`, `report`, `audit`, `ai`
+2. **Offline Synthetic Fixture Replay (NOT Live Assessment):** `replay list`, `replay <fixture-id> --session-id <id>`
+3. **Legacy Authorized Adapter 2 Commands (via `python main.py` only):** `assess`, `retest`, `mission`
+
+```powershell
+# Platform status, component readiness & local QLoRA SHA-256 verification
+ai-look --json status
+
+# Offline configuration check
+ai-look validate-config config.yaml
+
+# Administrative scope documentation (never enables network access)
+ai-look --workspace demo-ws scope create --scope-id sc-1 --name "Demo Scope" --owner "AppSec" --auth-ref "AUTH-001" --target app.local
+
+# Offline session & deterministic synthetic fixture replay
+ai-look --workspace demo-ws session create --session-id sess-1 --project-id demo --name "Walkthrough" --scope-id sc-1
+ai-look --workspace demo-ws replay fixture-adapter1-static --session-id sess-1
+
+# Export Arabic RTL HTML or SARIF 2.1.0 offline report
+ai-look --workspace demo-ws report export sess-1 --format html --language ar --output .tmp/report-ar.html
+ai-look --workspace demo-ws report export sess-1 --format sarif --output .tmp/report.sarif.json
 ```
 
-## Technology stack
+All commands are also invocable via `python -m ailook_cli <cmd>` or `python main.py <cmd>`. Full flags, RBAC permissions, and exit codes (`0/1/2/3/4/5`) are documented in [`docs/cli-reference.md`](docs/cli-reference.md).
 
-- Python 3.10.11 development environment
-- `httpx` / `httpcore` for asynchronous HTTP transport
-- Playwright with a separately installed Chromium runtime for isolated Phase 6 verification
-- Pydantic models for structured data
-- `aiosqlite` for asynchronous SQLite persistence
-- `pytest` and `pytest-asyncio` for tests
+---
 
-See [`requirements.txt`](requirements.txt) and [`requirements-dev.txt`](requirements-dev.txt) for dependency declarations.
+## 10. Installation Prerequisites
 
-## Installation
+- **Python:** `3.10.x` (tested on `3.10.11`)
+- **Node.js:** `22.x` + `npm` (for `website/`)
+- **Git:** `2.x`
+- **Optional — Playwright Chromium:** Only needed for Phase 6 browser-based Adapter 2 tests.
+- **Optional — CUDA GPU:** Only needed for local QLoRA training/inference (isolated `.venv-qlora`; never required for core platform, CLI, API, or frontend).
+- **Optional — Semgrep:** Isolated optional Adapter 1 backend (see `requirements-adapter1.txt`); not installed in core CI.
 
-From the repository root on Windows PowerShell:
+---
+
+## 11. Local Development Setup
+
+### Python Environment & Offline CLI
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt
-python -m pytest tests/ -v
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-api.txt
+python -m pip install --no-deps -e .
+ai-look status
 ```
 
-The development requirements pin the tested HTTP, model, database, browser-automation, and test dependencies. Runtime requirements pin the HTTP client packages and Playwright; the remaining runtime packages specify minimum versions.
-
-Phase 6 uses the pinned Playwright package and a separate Chromium download. Install it after the Python requirements:
+### FastAPI Loopback Backend
 
 ```powershell
-python -m playwright install chromium
+python -m uvicorn api.server:app --host 127.0.0.1 --port 8420
 ```
 
-## Configuration
-
-`config.yaml` contains development defaults for the application name, log level, database path, local AI endpoint and model name, scan concurrency, timeout, and scope-respect setting. AI is disabled by default. The current `main.py` does not yet load this YAML file, so these values are configuration examples rather than a fully wired runtime configuration interface.
-
-No environment variables are required by the current entry point. Do not put credentials or API keys in `config.yaml`; use deployment-specific secret management when an AI service is connected.
-
-## Usage
-
-Zero-argument invocation initializes and closes the Core Engine:
+### React 19 Web Console
 
 ```powershell
-python main.py
+Set-Location website
+npm ci
+npm run dev
 ```
 
-Run authorized Adapter 2 assessments, retests, or persistent missions via the scope-required CLI (missing or out-of-scope `--scope-file` exits with code `2` and zero requests):
+The development UI serves on `http://127.0.0.1:5173` and communicates with the loopback API at `http://127.0.0.1:8420`.
+
+---
+
+## 12. Configuration Overview
+
+- **[`config.yaml`](config.yaml):** Development defaults (`app`, `database`, `ai`, `scan`). `ai.enabled` defaults to `false` and `scan.respect_scope` defaults to `true`. **Never** place secrets or API keys in `config.yaml`.
+- **[`.env.example`](.env.example):** Placeholder-only reference for optional backend environment variables:
+  - `AI_LOOK_QLORA_BASE_URL` — Optional OpenAI-compatible QLoRA serving endpoint (unset by default; no embedded credentials).
+  - `GROQ_API_KEY` — Optional Groq fallback key (backend env only).
+  - `OPENROUTER_API_KEY` — Optional OpenRouter benchmark key (prefer storing inside the encrypted `ModelProviderManager` vault).
+
+Validate configuration offline at any time with:
 
 ```powershell
-python main.py assess --scope-file scope.json --target http://127.0.0.1:13000/portal --project-id lab-demo --check-exposures --enable-lab-fixtures --output-json report.json --output-csv report.csv --output-sarif report.sarif.json --allow-private-ips
-python main.py retest --scope-file scope.json --target http://127.0.0.1:13000/portal --project-id lab-demo --enable-lab-fixtures --output-json retest.json --output-csv retest.csv --output-sarif retest.sarif.json --allow-private-ips
-python main.py mission run --scope-file scope.json --target http://127.0.0.1:13000/ --project-id lab-demo --mission-id m-001 --allow-private-ips
-python main.py mission status --mission-id m-001 --db-path data/lifecycle.db
+ai-look validate-config config.yaml
 ```
 
-See [`docs/adapter2-final-handover-report.md`](docs/adapter2-final-handover-report.md) for the complete architecture, capability matrix, and Level 3 benchmark summary, and [`lab/README.md`](lab/README.md) for the isolated Docker Compose lab manifests.
+---
 
-## Testing
+## 13. Testing Overview
 
-Run the complete test suite from the repository root:
+AI Look separates **non-scanning CI verification** from optional browser, GPU, and controlled lab suites.
+
+### Non-Scanning Quality Gate (Matches `.github/workflows/quality-gate.yml`)
 
 ```powershell
-python -m pytest tests/ -v
+# 15 zero-skip Python suites (API, product contracts, AI layer, datasets, Adapter 1,
+# Adapter 3 M1, scope governance, CLI, offline acceptance)
+python -m pytest `
+  tests/test_web_platform_api.py `
+  tests/test_product_platform_contracts.py `
+  tests/test_ai_intelligence_layer.py `
+  tests/test_offseccyber_dataset.py `
+  tests/test_offseccyber_classifier.py `
+  tests/test_qlora_readiness.py `
+  tests/test_openrouter_provider.py `
+  tests/test_upload.py `
+  tests/test_adapter1.py `
+  tests/test_adapter3_contracts.py `
+  tests/test_adapter3_m1.py `
+  tests/test_adapter3_m1_api.py `
+  tests/test_scope_governance.py `
+  tests/test_cli.py `
+  tests/test_offline_acceptance.py `
+  -v -ra --tb=short
+
+# Frontend checks (from website/)
+npx tsc --noEmit
+npx vitest run
+npm run build
 ```
 
-Run the real-browser Phase 6 integration and security matrix:
+### Important Verification Caveat
 
-```powershell
-python -m pytest tests/test_phase6_xss_verification.py -v
+- Offline fixture tests validate **software contracts, persistence, RBAC, escaping, and workflow invariants**. They do **not** validate live vulnerability detection accuracy.
+- Browser verification (`tests/test_phase6_xss_verification.py`), GPU inference (`gpu_tests/test_qlora_live_gpu.py`), and Docker Lab scripts (`lab/`) are **excluded** from the core non-scanning CI gate.
+
+---
+
+## 14. AI Intelligence and Model Governance
+
+All models are **advisory-only** (`authoritative_security_decision=false`). Model weights and training datasets are **excluded from GitHub**; only metadata, checksums, and evaluation records are published in [`docs/model-governance.md`](docs/model-governance.md).
+
+| Artifact (`Qwen/Qwen2.5-1.5B-Instruct`, `Apache-2.0`) | Role | SHA-256 (prefix) | Status |
+|---|---|---|---|
+| `run-20261229-qwen25-1.5b-r16-s42` (`QLoRA v1`) | Bilingual EN/AR contract-explainer **baseline** | `a1c365f4dc0ad5a3…` | Trained locally (opt-in) |
+| `run-offseccyber-qwen25-1.5b-qlora-v2` (`QLoRA v2`) | Mixed-data pilot | `3e7281d2d189a242…` | Experimental |
+| `run-offseccyber-full-classifier-qwen25-stage1-verified` (`Arm A`) | Advisory classifier (`verified_only`, `n=1,600`) | `9c833b14c1a39a68…` | Experimental |
+| `run-offseccyber-full-classifier-qwen25-stage1-verified-weak` (`Arm B`) | Advisory classifier (`verified+weak`, `n=2,400`) | `c5290e9b636cdd48…` | Experimental |
+
+Metric families (training loss, validation loss, `n=40` contract compliance, `n=30`/`n=150` advisory classification, and unmeasured real-world performance) are strictly separated in [`docs/model-governance.md`](docs/model-governance.md). **None of these metrics represent general vulnerability detection accuracy.**
+
+---
+
+## 15. Data Provenance
+
+- **Synthetic Bilingual Contract Dataset (`ai-look-qlora-explainer-contract-v2`):** Reconciled `300 + 40 = 340` unique EN/AR records (`200/100/40` disjoint splits, `0` cross-split overlap) — [`docs/qlora-dataset-audit.md`](docs/qlora-dataset-audit.md).
+- **`PentesterFlow/OffsecCyber` (`e2aa04114f466659701cf999dfa27a2ebf7054ef`):** `60,517` raw records defensively curated to `47,440` (`13,077` rejected for offensive procedures, payloads, secrets/PII, tool trajectories, `<think>` traces). Repository declares `Apache-2.0`, but aggregates upstream sources requiring legal provenance review before redistributing derived weights — [`docs/offseccyber-dataset-audit.md`](docs/offseccyber-dataset-audit.md) and [`NOTICE`](NOTICE).
+- **Authoritative Knowledge Feeds:** MITRE CWE seed documents, plus cache-first lookups against NVD, CISA KEV, FIRST EPSS, and OSV.
+- **Missing Real-World Evaluation Set:** Private `heldout_real.jsonl` (`n=124`, `e6eaa86d…`) is **not present** in either repository or locally and has never been recreated.
+
+---
+
+## 16. Security and Privacy Boundaries
+
+- **Authorized use only:** Explicit scope validation fails closed before network access.
+- **Loopback web console:** `api/security.py` enforces loopback Host/Origin checks, CSRF header (`X-AILook-Client: web-console`), and CSP headers. Do not expose the local backend directly to the public internet.
+- **Zero scanning in offline CLI:** `ai-look` sets `network_operations_enabled=false`; scope records never enable network activity.
+- **Secret redaction & vault:** Secrets are redacted before storage/reporting and excluded from API status responses; provider keys live in the Encrypt-then-MAC vault or backend env vars.
+- **Untrusted input isolation:** Uploaded archives, RAG chunks, and dataset rows are treated strictly as untrusted data.
+
+See [`SECURITY.md`](SECURITY.md) for reporting instructions and full policy details.
+
+---
+
+## 17. Known Limitations
+
+- **Adapter 1 `DockerSandbox` is deferred** (`available=False`, `NotImplementedError`). Built-in JS/TS/PHP SAST checks are intra-line patterns (not full AST); SCA supports PyPI, npm, and Packagist only.
+- **Adapter 3 is frozen at M1** — Event Bus outbox (`M2`), live Monitoring SDK (`M3`), and full lifecycle reporting UI (`M4`) are not implemented.
+- **Adapter 2 deferred probes:** `SESSION_MANAGEMENT_WEAKNESS` and `WEAK_TLS_CONFIGURATION` remain `BLOCKED_BY_DESIGN`; `MODE_E_EXTERNAL_PLATFORM` is `UNAVAILABLE`.
+- **AI evaluation & hardware limits:** No private real-finding evaluation set (`heldout_real.jsonl`, `n=124`); full-dataset OffsecCyber classifier training (`23,297`–`38,249` rows) is **NO-GO** for a single local RTX 3060 6 GB session; Classifier Arm B Macro-F1 (`0.6019`) still trails the deterministic baseline (`0.7041`) due to rare tail classes.
+- **Missing optional artifacts/services:** `models/ml_triage.json`, `GROQ_API_KEY`, default `AI_LOOK_QLORA_BASE_URL` (vLLM is Linux-only), and root `LICENSE`.
+- **OpenRouter free-tier limits:** `z-ai/glm-5.3:free` is `$0/$0` in catalog but hits shared upstream `HTTP 429` (`0/3` completed).
+
+See [`docs/engineering-gap-matrix.md`](docs/engineering-gap-matrix.md) for the complete prioritized matrix.
+
+---
+
+## 18. Roadmap
+
+| Stage | Scope | Status |
+|---|---|---|
+| **Phases 0–25** | Core lifecycle, Scope/Request engines, SQLi/XSS/CMDi/SSRF/LFI/Path Traversal, Asset Inventory, Exploration Ledger, Mission DAG, App Intelligence, Multi-Identity Authz, Multi-Model Orchestration, Benchmark Platform | Completed baseline (`ea9aee4`) |
+| **Post-Phase-25 Platform & AI** | Obsidian Telemetry Web Console, non-scanning CI, AI Intelligence Layer, QLoRA v1/v2, OffsecCyber defensive curation & Stage-1 classifier ablation, Adapter 1 hybrid architecture, Adapter 3 M1 foundation, Scope Governance, RBAC, Offline CLI | Integrated on release-prep branch |
+| **Release Hygiene & Readiness** | Engineering gap matrix, model governance, README redesign, documentation index, `NOTICE`/`CONTRIBUTING`/`SECURITY`/`CITATION.cff` | Completed on `release/github-readiness-readme` |
+| **Future (Gated)** | Root `LICENSE` & SBOM decision, legal review of `OffsecCyber` upstream sources, dedicated 16–24 GB GPU full classifier training, real-finding eval dataset, Adapter 1 `DockerSandbox`, Adapter 3 M2–M4 | Pending authorization, legal review, or hardware |
+
+---
+
+## 19. Repository Structure
+
+```text
+.
+├── .github/
+│   ├── PULL_REQUEST_TEMPLATE.md   # PR review checklist
+│   └── workflows/
+│       └── quality-gate.yml       # Non-scanning Python 3.10 + Node 22 CI
+├── adapters/
+│   ├── adapter1/                  # Upload, SAST, SCA, SARIF bridge, deferred sandbox
+│   ├── adapter2/                  # Authorized DAST, verifiers, Mission DAG, benchmarks
+│   ├── adapter3/                  # Continuous Security Partner (FROZEN at M1)
+│   └── shared/                    # AI provider manager, encrypted vault, browser helpers
+├── ai_intelligence/               # Hybrid RAG, Knowledge Engine, QLoRA, OpenRouter, reporting
+├── ailook_cli/                    # Unified offline administrative CLI (ai-look)
+├── api/                           # Loopback FastAPI backend & security middleware
+├── docs/                          # Documentation index, governance, ADRs, phase audits
+├── gpu_tests/                     # Optional isolated CUDA live-inference tests (not in CI)
+├── lab/                           # Controlled Docker Lab Compose manifests (not in CI)
+├── notification/                  # In-process event bus starter (M2 outbox not implemented)
+├── platform_governance/           # Persistent scopes, sessions, RBAC, offline fixture replay
+├── reporting/                     # JSON, CSV, SARIF 2.1.0, and escaped HTML exporters
+├── scripts/                       # Optional offline training/audit helper scripts
+├── tests/                         # Non-scanning CI suites + Adapter 2 unit/fixture suites
+├── website/                       # React 19 + Vite + TypeScript Obsidian Telemetry console
+├── CITATION.cff                   # Academic citation metadata
+├── CONTRIBUTING.md                # Contribution rules and zero-skip test workflow
+├── NOTICE                         # Third-party attributions & provenance warnings
+├── SECURITY.md                    # Security policy and authorized-use boundaries
+├── config.yaml                    # Secret-free development defaults
+├── core_engine.py                 # Authoritative Core Engine (protected)
+├── main.py                        # Root entry point & legacy Adapter 2 router
+└── pyproject.toml                 # Package metadata & ai-look console script
 ```
 
-The browser tests use only controlled loopback fixtures. They require the pinned Playwright package and installed Chromium runtime.
+---
 
-The suite covers Core lifecycle behavior, adapter contracts, scope enforcement, request safety and TLS, budget accounting, detector behavior, Phase 5 safe SQLi verification (51 tests), Phase 6 isolated Chromium reflected-XSS verification (25 tests), Phase 7 asset intelligence/exploration ledger/persistence/hardening (12 tests), Phases 8–13 model routing, planner/workers, authz matrix, extended verifiers, WAF comparison, retest, SARIF 2.1.0, and benchmarks, Phases 14–20 lab manifest validation, taxonomy/coverage completion, safe Command Injection (13 scenarios), unified CLI `assess`/`retest` E2E + SARIF source-hints, governed session CLI (5 tests), governed Nuclei adapter (6 tests), and SPA exposure signature validation (2 tests), plus Phases 21–25 autonomous mission controller (4 tests), passive browser/application state graph (1 test), declarative multi-identity authorization (1 test), frontier multi-model orchestration & critic (1 test), and competitive evaluation benchmark platform (2 tests) — **379 tests total**. On Windows Python 3.10.11 with 12 live Docker containers running and an external `:11434` host poller causing occasional loopback socket contention, the Phase 25 full-suite run completed with `377 passed, 2 failed` (`0` errors, `0` warnings; `128.94s`), where the two transient loopback failures (`test_authz_matrix_verifies_bola_bfla_and_blocks_revoked_and_leaks` and `test_real_signatures_still_verified`) passed cleanly standalone (`5 passed in 5.57s`) — see [`docs/phase18-audit.md`](docs/phase18-audit.md) and [`docs/phase25-competitive-benchmark.md`](docs/phase25-competitive-benchmark.md). `compileall` passed (`0`).
+## 20. Contribution Guidelines
 
-## Security and safety design
+Contributions should preserve Core Engine authority, advisory-only AI boundaries, fail-closed scope enforcement, Adapter 3 freeze discipline, and the zero-skip non-scanning CI gate. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
 
-- Targets must be explicitly authorized; scope failures are fail-closed.
-- Request reservations are atomic and keyed by scan and canonical origin. Invalid origins fail closed.
-- Redirects are separately authorized, and cross-origin credentials are stripped.
-- DNS results are validated and the selected address is pinned for transport.
-- Request and response sizes and timeouts are bounded; incomplete or undecoded responses cannot support negative detection claims.
-- Evidence redaction removes sensitive headers, common credential values, and configured secrets.
-- Phase 6 browser traffic is fulfilled only from the shared scope-aware, DNS-pinned RequestEngine; redirects are stopped, WebSockets are blocked, and browser-side local storage is isolated to a fresh temporary context.
-- WAF probes are harmless. SSRF, LFI, and CMDi do not issue external, internal-service, system-file, or arbitrary-command probes.
+---
 
-## Current limitations
+## 21. License and Third-Party Attribution
 
-- **Validation status taxonomy:**
-  - *Implemented & unit/fixture-verified:* Phases 0–25 (Core, Scope, RequestEngine, SQLi, XSS, CMDi, Exposure, Authz, Mission Controller, Browser/HAR Intelligence, Multi-Model Orchestration, Benchmark Platform).
-  - *Tested with mocks:* Multi-model specialist routing (Phase 24), `ModelRouter` provider protocols & failover (Phase 8), and Mode A–D benchmark runners (Phase 25). Live external AI providers and restricted Mythos-class models are **not configured / unavailable** on this host.
-  - *Tested against real Docker applications:* 11 Phase 18 Docker E2E runs (`artifacts/phase18/`), real-shell `ailook-cmdi-fixture`, Nuclei `v3.11.1` observations, Trivy `0.77.0` image scan, WAF rule `990103`, and manual crAPI A/B checks.
-  - *Not yet validated / planned:* Live web operator dashboard UI (read-model JSON contract defined in Phase 21 `mission_view.py`), GitHub Actions CI (`0` remote workflows configured), and external `ARTEX` / Mythos-class benchmark runs (`UNAVAILABLE`).
-- SQLi verification supports conservative numeric and bare single-quoted string input grammars and Boolean controls; unsupported grammars fail closed to `SKIPPED`/`INCONCLUSIVE`.
-- Active `COMMAND_INJECTION`, `SSRF`, `LOCAL_FILE_INCLUSION`, and `PATH_TRAVERSAL` checks remain hard-gated to loopback targets with explicit lab flags (`--enable-lab-fixtures`).
-- `SESSION_MANAGEMENT_WEAKNESS` cookie-flag checks and `WEAK_TLS_CONFIGURATION` downgrade probes remain `BLOCKED_BY_DESIGN` to keep protected `request.py` unchanged.
+- **Repository License:** No root `LICENSE` file is currently present. Pending an explicit licensing decision by the project owners, default copyright applies to original AI Look code. No license terms are asserted by this README.
+- **Third-Party Notices:** Attributions and provenance caveats for `Qwen/Qwen2.5-1.5B-Instruct`, `PentesterFlow/OffsecCyber`, MITRE CWE, NVD, CISA KEV, FIRST EPSS, OSV, and optional Semgrep are documented in [`NOTICE`](NOTICE).
+- **Citation:** Academic citation metadata is provided in [`CITATION.cff`](CITATION.cff).
 
-## Roadmap
+---
 
-Phases **0–25** are delivered sequentially via PRs #2–#24. See [`docs/adapter2-roadmap.md`](docs/adapter2-roadmap.md), [`docs/ai-look-strategic-architecture.md`](docs/ai-look-strategic-architecture.md), and [`docs/ai-look-competitive-positioning.md`](docs/ai-look-competitive-positioning.md).
+## 22. Academic Project Context
 
-## Contribution and license
-
-There is no `CONTRIBUTING.md` or `LICENSE` file in the repository. Contributions should preserve authorization, fail-closed behavior, evidence integrity, and candidate-versus-confirmed separation. No license terms are asserted by this README.
+AI Look is developed as a structured software-engineering and application-security graduation/academic project exploring how deterministic verification, lifecycle governance, bilingual reporting, and bounded advisory AI can be combined responsibly without inflating claims or sacrificing auditability. Historical phase audits, architectural decision records, and negative experimental findings are preserved under [`docs/`](docs/README.md) for reproducibility and academic review.

@@ -130,3 +130,150 @@ class RetestRequest(_StrictModel):
     scope: ScopePolicyInput
     enable_lab_fixtures: bool = False
     seed_params: Dict[str, str] = Field(default_factory=dict)
+
+
+class ApplyPresetRequest(_StrictModel):
+    preset: Literal["fastest", "balanced", "highest_accuracy"]
+
+
+class GenerateReportRequest(_StrictModel):
+    project_id: str = Field(min_length=1, max_length=80)
+    language: Literal["en", "ar"] = "en"
+    audience: Literal["technical", "executive"] = "technical"
+    use_llm: Optional[bool] = None
+    llm_profile: Optional[str] = Field(default=None, max_length=60)
+    preset: Optional[Literal["fastest", "balanced", "highest_accuracy"]] = None
+
+
+class RagSearchRequest(_StrictModel):
+    query: str = Field(min_length=1, max_length=2000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    method: Literal["bm25", "tfidf", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
+
+
+class KnowledgeUpdateRequest(_StrictModel):
+    sources: List[Literal["nvd", "kev", "epss", "osv", "cwe"]] = Field(
+        default_factory=lambda: ["cwe", "kev"]
+    )
+    limit_per_source: int = Field(default=25, ge=1, le=200)
+    offline: bool = False
+    dry_run: bool = True
+
+
+class CreateAdapter3ScheduleRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    scope_ref: str = Field(min_length=3, max_length=256)
+    target_ref: str = Field(min_length=1, max_length=256)
+    trigger_type: Literal["CRON", "INTERVAL", "EVENT", "MANUAL"] = "CRON"
+    cadence_expr: str = Field(min_length=1, max_length=128)
+    adapters: List[str] = Field(min_length=1, max_length=10)
+    idempotency_key: str = Field(min_length=4, max_length=256)
+    overlap_policy: Literal["SKIP", "QUEUE", "CANCEL_PREVIOUS"] = "SKIP"
+    enabled: bool = False
+    next_run_at: Optional[str] = None
+    created_by: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class UpdateAdapter3ScheduleRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    cadence_expr: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    next_run_at: Optional[str] = None
+    enabled: Optional[bool] = None
+    status: Optional[Literal["ACTIVE", "PAUSED"]] = None
+    overlap_policy: Optional[Literal["SKIP", "QUEUE", "CANCEL_PREVIOUS"]] = None
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class CancelAdapter3ScheduleRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    reason: str = Field(default="operator_cancelled", min_length=1, max_length=400)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class RecordScheduleExecutionRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    state: str = Field(min_length=2, max_length=64)
+    idempotency_key: str = Field(min_length=4, max_length=256)
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    triggered_by_event_id: Optional[str] = Field(default=None, max_length=128)
+    notes: Optional[str] = Field(default=None, max_length=400)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class ObservationInput(_StrictModel):
+    record_key: str = Field(min_length=1, max_length=256)
+    source_type: str = Field(default="generic_observation", min_length=1, max_length=64)
+    observation_status: Literal["PRESENT", "ABSENT", "NOT_TESTED"]
+    upstream_status: Optional[Literal["OPEN", "CONFIRMED", "FALSE_POSITIVE", "FIXED", "REOPENED"]] = None
+    authoritative_upstream: bool = False
+    source_revision: Optional[str] = Field(default=None, max_length=128)
+    observed_at: Optional[str] = None
+    provenance: Dict[str, Any] = Field(default_factory=dict)
+
+
+class CompareRegressionObservationsRequest(_StrictModel):
+    tenant_id: str = Field(min_length=1, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    project_id: str = Field(min_length=1, max_length=128)
+    baseline_revision: str = Field(min_length=1, max_length=128)
+    current_revision: str = Field(min_length=1, max_length=128)
+    idempotency_key: str = Field(min_length=4, max_length=256)
+    baseline: List[ObservationInput] = Field(default_factory=list, max_length=2000)
+    current: List[ObservationInput] = Field(default_factory=list, max_length=2000)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class GovernanceTargetInput(_StrictModel):
+    asset_id: str = Field(min_length=1, max_length=128)
+    hostname_or_identifier: str = Field(min_length=1, max_length=256)
+    environment: Literal["dev", "staging", "lab", "prod"] = "lab"
+    description: str = Field(default="", max_length=400)
+    excluded: bool = False
+
+
+class CreateGovernanceScopeRequest(_StrictModel):
+    scope_id: str = Field(min_length=3, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=200)
+    authorized_owner: str = Field(min_length=1, max_length=200)
+    authorization_reference: str = Field(min_length=3, max_length=256)
+    valid_from: str
+    valid_until: str
+    targets: List[GovernanceTargetInput] = Field(default_factory=list)
+    exclusions: List[str] = Field(default_factory=list)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class UpdateGovernanceScopeRequest(_StrictModel):
+    workspace_id: str = Field(min_length=1, max_length=128)
+    change_summary: str = Field(min_length=1, max_length=400)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    authorized_owner: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    authorization_reference: Optional[str] = Field(default=None, min_length=3, max_length=256)
+    valid_from: Optional[str] = None
+    valid_until: Optional[str] = None
+    targets: Optional[List[GovernanceTargetInput]] = None
+    exclusions: Optional[List[str]] = None
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class CreateGovernanceSessionRequest(_StrictModel):
+    session_id: Optional[str] = Field(default=None, min_length=3, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    project_id: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=200)
+    scope_id: str = Field(min_length=3, max_length=128)
+    allow_expired_inspection: bool = False
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class GovernanceReplayRequest(_StrictModel):
+    workspace_id: str = Field(min_length=1, max_length=128)
+    session_id: str = Field(min_length=3, max_length=128)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)

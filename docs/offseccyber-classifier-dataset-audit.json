@@ -1,0 +1,146 @@
+{
+  "schema_version": "ailook.advisory_classifier.v1",
+  "source_dataset": "PentesterFlow/OffsecCyber",
+  "source_revision": "e2aa04114f466659701cf999dfa27a2ebf7054ef",
+  "license": "Apache-2.0",
+  "seed": 42,
+  "language_scope": "English-focused (Arabic retained via QLoRA v1 replay/regression only)",
+  "upstream_counts": {
+    "train": 42715,
+    "valid": 2367,
+    "test": 2358,
+    "total": 47440
+  },
+  "label_quality_tiers": {
+    "train": {
+      "verified_source_clean": 23297,
+      "backfilled_weak_clean": 14952,
+      "unlabeled_excluded": 1955,
+      "train_internal_near_dup_removed": 1997
+    },
+    "valid": {
+      "verified_source": 1372,
+      "backfilled_weak": 898,
+      "unlabeled_excluded": 97
+    },
+    "test": {
+      "verified_source": 1412,
+      "template_heldout_verified": 1412,
+      "backfilled_weak_separate_diagnostic": 856,
+      "unlabeled_excluded": 90,
+      "gold_eval_sample": 150
+    }
+  },
+  "train_removal_reasons": {
+    "leak_template_hash": 480,
+    "excluded_unlabeled": 1955,
+    "train_internal_near_dup": 1997,
+    "leak_cve_overlap": 30,
+    "leak_prompt_hash": 4
+  },
+  "residual_cross_split_overlap": {
+    "cve": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "prompt_hash": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "content_hash": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "h1_id": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "template_hash": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 8
+    },
+    "near_sig": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    }
+  },
+  "arabic_record_counts": {
+    "train_verified_clean": 0,
+    "train_weak_clean": 1,
+    "valid_verified": 0,
+    "test_verified": 0
+  },
+  "negative_example_counts": {
+    "train_verified_clean": 42,
+    "valid_verified": 2,
+    "test_verified": 4,
+    "gold_eval_sample": 4
+  },
+  "class_distribution": {
+    "train_verified_clean_classes": 35,
+    "train_verified_clean_top15": {
+      "xss": 3629,
+      "access_control": 3615,
+      "info_disclosure": 3214,
+      "cmdi": 2572,
+      "pathtraver": 2143,
+      "auth": 1988,
+      "sqli": 909,
+      "csrf": 752,
+      "ssrf": 669,
+      "redirect": 510,
+      "upload": 479,
+      "deser": 441,
+      "clickjacking": 336,
+      "xxe": 317,
+      "resource": 272
+    },
+    "train_verified_clean_rare_lt10": {
+      "graphql": 6,
+      "ldapi": 5,
+      "misconfig": 7,
+      "oauth": 8,
+      "race": 8
+    },
+    "train_weak_clean_classes": 27,
+    "test_verified_classes": 29,
+    "test_verified_rare_lt10": {
+      "business_logic": 1,
+      "codeinj": 8,
+      "cors": 2,
+      "crypto_weak": 7,
+      "insecure_design": 1,
+      "invalid_report": 4,
+      "memory_safety": 6,
+      "race": 1,
+      "secrets": 6,
+      "supply_chain": 1,
+      "tls_transport": 1
+    },
+    "gold_eval_sample_classes": 29
+  },
+  "source_distribution_train_verified": {
+    "qwen_cve": 22674,
+    "h1": 623
+  },
+  "source_distribution_test_verified": {
+    "qwen_cve": 1370,
+    "h1": 42
+  },
+  "split_sha256": {
+    "train_verified_clean.jsonl": "b87d4013fdb3cbe1f42a42011b6f2fecea8a30b4b2f9852e0b91a5b0c6fed1c5",
+    "train_weak_clean.jsonl": "0ff8330862207dba57b7fbce084d3576f63a11e0c83097441326607d03725b5e",
+    "valid_verified.jsonl": "4633ed6d7c6763d39dcd2f88a39cf9da332f997b2210ee57a321606ce6155b1d",
+    "valid_weak.jsonl": "50404a9c72194c093eae725f4d6d74157a6946ed934d31f610892f870cb13a32",
+    "test_verified.jsonl": "5980db992c2cdec42dc083b13ecb561158856365b3b6286111e96d0b50c8a258",
+    "test_template_heldout.jsonl": "5980db992c2cdec42dc083b13ecb561158856365b3b6286111e96d0b50c8a258",
+    "test_weak.jsonl": "56b8e2834d3cf30a145c367759379a394a38b72e67130aa6936b28b59326d985",
+    "test_gold_eval_sample.jsonl": "fa2faa25685d0d0b87403cb4a4ed47cfc88678f405b50f3df15d303ee8a3f21c"
+  }
+}

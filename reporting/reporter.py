@@ -107,3 +107,40 @@ class Reporter:
             candidates_count=candidates_count,
             coverage_count=coverage_count,
         )
+
+    def export_html(self, findings: list[Finding], path: str, *, title: str = "AI Look Report") -> None:
+        """Export a self-contained HTML report with all untrusted fields HTML-escaped."""
+        import html as _html
+
+        def esc(value) -> str:
+            return _html.escape(str(value if value is not None else ""), quote=True)
+
+        rows = []
+        for f in findings:
+            severity = f.severity.value if hasattr(f.severity, "value") else f.severity
+            status = f.status.value if hasattr(f.status, "value") else f.status
+            rows.append(
+                "<tr>"
+                f"<td>{esc(f.type)}</td><td>{esc(status)}</td>"
+                f"<td>{esc(severity)}</td><td>{esc(getattr(f, 'cwe_id', None) or '')}</td>"
+                f"<td>{esc(f.target)}</td><td>{esc(getattr(f, 'parameter', '') or '')}</td>"
+                f"<td>{esc(getattr(f, 'risk_score', ''))}</td>"
+                f"<td>{esc(getattr(f, 'remediation', '') or '')}</td>"
+                "</tr>"
+            )
+        document = (
+            "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
+            f"<title>{esc(title)}</title>"
+            "<style>body{font-family:system-ui,sans-serif;margin:2rem}"
+            "table{border-collapse:collapse;width:100%}"
+            "th,td{border:1px solid #ccc;padding:.4rem;text-align:left;vertical-align:top}"
+            "</style></head><body>"
+            f"<h1>{esc(title)}</h1>"
+            "<p>Deterministic verification decides status, severity, CWE, and CVSS. "
+            "AI outputs are advisory only.</p>"
+            "<table><thead><tr><th>Type</th><th>Status</th><th>Severity</th>"
+            "<th>CWE</th><th>Target</th><th>Parameter</th><th>Risk Score</th>"
+            "<th>Remediation</th>"
+            "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></body></html>"
+        )
+        Path(path).write_text(document, encoding="utf-8")

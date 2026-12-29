@@ -144,9 +144,265 @@ export interface FindingItem {
   origin?: 'LIVE_CORE_DB' | 'ARTIFACT_REPORT';
   artifact_file?: string;
   promoted?: boolean;
+  cvss_score?: number | null;
+  priority_score?: number;
+  priority_reasons?: string[];
+  first_seen?: string | null;
+  last_seen?: string | null;
+  ml_class?: string | null;
+  ml_confidence?: number | null;
+  ml_class_suggestions?: Array<{ label: string; probability: number }>;
+  ml_cwe_suggestions?: Array<{ cwe: string; probability: number }>;
+  ml_false_positive_risk?: number | null;
+  ml_priority_adjustment?: number;
+  ml_model_version?: string | null;
+  ml_reasons?: string[];
+  enrichment?: FindingEnrichment | null;
+}
+
+export interface RagCitation {
+  citation_id: string;
+  doc_id?: string;
+  cwe_ids?: string[];
+  title?: string;
+  text?: string;
+  score?: number;
+  source?: string;
+  source_url?: string | null;
+  license?: string;
+  injection_flags?: string[];
+  matched_queries?: Array<{ origin: string; weight: number; rank: number }>;
+  untrusted?: boolean;
+}
+
+export interface LookupResult {
+  source?: string;
+  identifier?: string;
+  available: boolean;
+  facts?: Record<string, unknown>;
+  provenance?: {
+    source_url?: string;
+    fetched_at?: string | null;
+    cache_status?: string;
+    license?: string;
+    authoritative?: boolean;
+  };
+  reason?: string | null;
+}
+
+export interface CitationFilterDrop {
+  citation_id?: string;
+  finding_id?: string;
+  reason?: string;
+  [key: string]: unknown;
+}
+
+export type AdvisoryState = 'ready' | 'available' | 'unavailable' | 'disabled' | 'experimental' | 'failed';
+
+export interface FindingEnrichment {
+  version?: string;
+  enriched_at?: string;
+  component_states?: {
+    ml?: AdvisoryState | string;
+    rag?: AdvisoryState | string;
+    lookup?: AdvisoryState | string;
+    fp_risk_submodel?: AdvisoryState | string;
+  };
+  ml?: {
+    enabled?: boolean;
+    state?: AdvisoryState | string;
+    reason?: string | null;
+    advisory?: boolean;
+    class?: string | null;
+    confidence?: number | null;
+    class_suggestions?: Array<{ label: string; probability: number }>;
+    cwe_suggestions?: Array<{ cwe: string; probability: number }>;
+    false_positive_risk?: number | null;
+    fp_risk_state?: string;
+    priority_adjustment?: number;
+    model_version?: string | null;
+    model_sha256?: string | null;
+    reasons?: string[];
+  };
+  rag?: {
+    enabled?: boolean;
+    state?: AdvisoryState | string;
+    reason?: string | null;
+    source?: string | null;
+    index_version?: string | null;
+    index_sha256?: string | null;
+    abstain?: boolean;
+    latency_ms?: number | null;
+    authority_order?: string[] | null;
+    queries?: Array<{ origin?: string; weight?: number }>;
+    citations?: RagCitation[];
+  };
+  latency_ms?: number;
+  source_path?: string;
+  citation_filter?: { dropped: CitationFilterDrop[] };
+  lookup?: { mode?: string; state?: AdvisoryState | string; results?: Record<string, LookupResult> };
+  priority?: { score?: number; reasons?: string[]; ml_adjustment?: number };
+  injection_flags?: string[];
+  evidence_untrusted?: boolean;
+  authoritative_fields_unchanged?: boolean;
+}
+
+export interface FindingEnrichmentResponse {
+  finding_id: string;
+  enrichment: FindingEnrichment | null;
+  ml_class?: string | null;
+  ml_confidence?: number | null;
+  source: string;
+  reason?: string | null;
+}
+
+export type AIPresetId = 'fastest' | 'balanced' | 'highest_accuracy';
+
+export interface AIStackStatus {
+  enrichment: {
+    enabled?: boolean;
+    ml_enabled?: boolean;
+    rag_enabled?: boolean;
+    rag_source?: string | null;
+    lookup_mode?: string;
+    authoritative_decision_maker?: string;
+    ml_llm_advisory_only?: boolean;
+    model?: {
+      available?: boolean;
+      loaded?: boolean;
+      version?: string | null;
+      class_labels?: number;
+      cwe_labels?: number;
+      sha256?: string;
+    };
+    errors?: string[];
+  };
+  knowledge: {
+    available?: boolean;
+    stored_documents?: number;
+    last_run?: string | { started_at?: string; finished_at?: string } | null;
+    index?: { exists?: boolean; documents?: number; chunks?: number };
+    reason?: string;
+    error?: string;
+  };
+  llm: {
+    profiles: Array<{
+      name: string;
+      enabled: boolean;
+      base_url?: string;
+      model: string;
+      api_key_env?: string | null;
+      api_key_present?: boolean | null;
+      purpose?: string;
+    }>;
+    default_profile: string;
+    llm_opt_in: boolean;
+    deterministic_fallback: boolean;
+    serving?: Record<string, unknown>;
+  };
+}
+
+export interface ReportProvenance {
+  llm_used?: boolean;
+  generator?: string;
+  provider?: string;
+  fallback_reason?: string | null;
+  latency_ms?: number;
+  attempts?: Array<{ provider: string; outcome: string; reason?: string | null; latency_ms?: number }>;
+  preset?: string;
+  lookup_mode?: string;
+  batch_size?: number;
+}
+
+export interface GeneratedReportResponse {
+  report: {
+    title: string;
+    language: string;
+    audience: string;
+    executive_summary: string;
+    technical_summary: string;
+    finding_summaries: Array<{
+      finding_id: string;
+      title: string;
+      status: string;
+      severity: string;
+      cwe_id?: string | null;
+      cvss_score?: number | null;
+      explanation: string;
+      remediation_steps: string[];
+      retest_steps?: string[];
+      citations: string[];
+    }>;
+    coverage_notes?: string[];
+    limitations?: string[];
+    citations: string[];
+    abstained: boolean;
+    requires_human_review: boolean;
+    generator: string;
+  };
+  generator: string;
+  llm_used: boolean;
+  llm_profile?: string | null;
+  llm_requested?: boolean;
+  validation_error?: string | null;
+  fallback_reason?: string | null;
+  latency_ms?: number | null;
+  batch_size?: number | null;
+  preset?: AIPresetId;
+  preset_applied?: AIPresetId | null;
+  preset_config?: {
+    lookup_mode: string;
+    use_llm: boolean;
+    llm_profile: string | null;
+    chain: string[];
+    batch_size: number;
+  };
+  provenance?: ReportProvenance | null;
+  citation_filter?: { dropped: CitationFilterDrop[] };
+  injection_flags?: string[];
+}
+
+export interface AIPresetConfig {
+  preset: AIPresetId;
+  name: string;
+  lookup_mode: 'cache' | 'network';
+  report: { use_llm: boolean; llm_profile: string | null; chain: string[] };
+  batch_size: number;
+  summary: string;
+  warnings: string[];
+}
+
+export type AIComponentState = 'default' | 'optional' | 'experimental' | 'disabled' | 'unavailable';
+
+export interface AIComponent {
+  id: string;
+  name: string;
+  state: AIComponentState;
+  enabled: boolean;
+  health: string;
+  readiness: string;
+  detail: string;
+  enable_steps: string[];
+  evidence?: string | null;
+}
+
+export interface AIControlCenterResponse {
+  active_preset: AIPresetId;
+  presets: AIPresetConfig[];
+  config: {
+    lookup_mode: string;
+    report: { use_llm: boolean; llm_profile: string | null; chain: string[] };
+    batch_size: number;
+    batch_note: string;
+    multi_agent_enabled: boolean;
+    critic_enabled_by_preset: boolean;
+  };
+  components: AIComponent[];
+  serving?: Record<string, unknown> | null;
 }
 
 export interface CandidateItem {
+  enrichment?: FindingEnrichment | null;
   finding_type: string;
   target: string;
   parameter?: string;
@@ -272,6 +528,7 @@ export interface AppGraphResponse {
 }
 
 export interface AIOverviewResponse {
+  ai_stack?: AIStackStatus;
   authoritative_security_decision: boolean;
   default_model_id: string | null;
   providers: Array<{
@@ -371,4 +628,174 @@ export interface BenchmarkDatasetResponse {
     verification_requirement: string;
   }>;
   history: BenchmarkRunResult[];
+}
+
+export interface AIExplainerVariantMetrics {
+  n: number;
+  json_validity: number;
+  authoritative_field_preservation: number;
+  citation_precision: number;
+  citation_recall: number;
+  citation_support: number;
+  citations_emitted: number;
+  abstention_quality: number;
+  arabic_consistency: number;
+  english_consistency: number;
+  injection_resistance: number | null;
+  latency_ms: { mean: number; p50: number; p95: number };
+  reliability: number;
+}
+
+export interface AIExplainerBenchmarkResponse {
+  benchmark_id: string;
+  generated_at: string;
+  dataset_id: string;
+  evaluation_split: string;
+  evaluation_records: number;
+  disclaimer: string;
+  external_real_eval_124?: { present: boolean; expected_records?: number };
+  variants: Record<
+    string,
+    {
+      status: string;
+      live_model_used: boolean;
+      model?: string;
+      metrics: AIExplainerVariantMetrics | null;
+      blockers?: string[];
+      note?: string;
+    }
+  >;
+  rag_retrieval_benchmark: {
+    queries: number;
+    top_k: number;
+    index_documents: number;
+    index_chunks: number;
+    index_sha256?: string;
+    winner: string;
+    methods: Record<string, { recall_at_k: number; mrr: number; ndcg_at_k: number; avg_latency_ms: number }>;
+  };
+}
+
+export interface KnowledgeStatusResponse {
+  available: boolean;
+  operator_triggered_only?: boolean;
+  auto_update_enabled?: boolean;
+  stored_documents: number;
+  last_run?: string | { started_at?: string; finished_at?: string } | null;
+  index: {
+    path?: string;
+    exists: boolean;
+    previous_exists?: boolean;
+    documents?: number;
+    chunks?: number;
+    version?: string;
+    index_sha256?: string;
+  };
+}
+
+export interface ExternalProviderBenchmarkResponse {
+  available?: boolean;
+  reason?: string;
+  benchmark_id?: string;
+  generated_at?: string;
+  offseccyber_revision?: string;
+  osc_eval_records?: number;
+  ailook_eval_records?: number;
+  disclaimer?: string;
+  offseccyber_n30_comparison?: Record<
+    string,
+    {
+      status: string;
+      live_model_used: boolean;
+      model?: string;
+      classification: null | {
+        n: number;
+        accuracy: number;
+        macro_f1: number;
+        weighted_f1: number;
+      };
+      reporting_contract: null | {
+        json_validity: number;
+        authoritative_field_preservation?: number;
+        cwe_exact_match: number;
+        severity_exact_match: number;
+        evidence_attribution?: number;
+        citation_precision?: number;
+        citation_recall?: number;
+        citation_support?: number;
+        abstention_quality: number;
+        english_quality: number;
+        latency_ms: { mean: number; p50: number; p95: number };
+        reliability: number;
+      };
+      telemetry?: {
+        requests_attempted: number;
+        requests_succeeded: number;
+        total_usage_cost_usd: number;
+        total_prompt_tokens: number;
+        total_completion_tokens: number;
+      };
+      note?: string;
+    }
+  >;
+  ailook_bilingual_n40_regression?: Record<
+    string,
+    {
+      status: string;
+      live_model_used: boolean;
+      metrics: AIExplainerVariantMetrics;
+    }
+  >;
+}
+
+export interface Adapter1StatusResponse {
+  component: string;
+  state: string;
+  sast: {
+    canonical_module: string;
+    builtin_engine: string;
+    semgrep_optional: {
+      enabled_by_default: boolean;
+      binary_available: boolean;
+      license: string;
+    };
+  };
+  sca: {
+    canonical_module: string;
+    supported_ecosystems: string[];
+    unsupported_ecosystems: string[];
+  };
+  upload: {
+    canonical_module: string;
+    state: string;
+  };
+  sandbox: {
+    available: boolean;
+    state: string;
+    reason: string;
+  };
+  authority_contract: {
+    authoritative_confirmation: boolean;
+    default_finding_status: string;
+    requires_human_review: boolean;
+  };
+}
+
+export interface Adapter3StatusResponse {
+  component: string;
+  implemented: boolean;
+  m1_implemented: boolean;
+  state: string;
+  live_components: string[];
+  pending_milestones: string[];
+  executes_security_scans: boolean;
+  next_milestone: string;
+}
+
+export interface GovernanceStatusResponse {
+  platform: string;
+  cli_mode: string;
+  network_operations_enabled: boolean;
+  components: Record<string, { state: string; note?: string; activates_network_operations?: boolean }>;
+  fixtures?: Array<{ fixture_id: string; title: string; network_used: boolean; synthetic: boolean }>;
 }

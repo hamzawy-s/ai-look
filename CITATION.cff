@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "AI Look"
+message: "If you reference AI Look in academic or engineering work, please cite it using the metadata below. Note that repository license terms remain pending an explicit project-owner decision (see NOTICE)."
+type: software
+version: "1.0.0-rc"
+authors:
+  - name: "AI Look Project Team"
+repository-code: "https://github.com/hamzawy-s/ai-look"
+url: "https://github.com/hamzawy-s/ai-look"
+keywords:
+  - application-security
+  - devsecops
+  - sast
+  - dast
+  - finding-lifecycle
+  - retrieval-augmented-generation
+  - qlora
+  - sarif

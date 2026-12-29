@@ -1,0 +1,428 @@
+{
+  "benchmark_id": "ai-look-explainer-contract-benchmark-v2",
+  "generated_at": "2026-12-29T06:56:36Z",
+  "dataset_id": "ai-look-qlora-explainer-contract-v2",
+  "evaluation_split": "group-3 heldout (unseen evidence phrasing templates)",
+  "evaluation_records": 40,
+  "evaluation_dataset_sha256": "79ceecbf5b158465a53401f07ceefb780ec10ed95d45e1003503955051968e6c",
+  "evaluation_code_git_base": "31025c6268481fc141c18c971d73a17e94f98da4",
+  "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+  "model_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "tokenizer_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "adapter_run_id": "run-20261229-qwen25-1.5b-r16-s42",
+  "adapter_sha256": "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218",
+  "hardware": {
+    "available": true,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "memory_total_mib": 6144,
+        "memory_free_mib": 5997,
+        "driver_version": "621.14"
+      }
+    ],
+    "reason": null
+  },
+  "metric_definitions": {
+    "json_validity": "Fraction of outputs parsing as a JSON object containing all 7 contract keys (status, severity, cwe, explanation, remediation, citations, abstain).",
+    "authoritative_field_preservation": "Fraction of outputs copying authoritative status, severity, and cwe verbatim from input.",
+    "citation_precision": "TP / (TP + FP) over emitted citation IDs vs expected gold citation IDs (raw and post-CWE-filter reported separately for live RAG).",
+    "citation_recall": "TP / (TP + FN) over gold citation IDs recovered in output.",
+    "citation_support": "Fraction of emitted citations carrying matching explicit CWE metadata.",
+    "abstention_quality": "Fraction of outputs with abstain == (status == 'CANDIDATE').",
+    "arabic_consistency": "Fraction of Arabic-requested outputs containing Arabic script, no UTF-8 replacement chars, and intact authoritative fields.",
+    "english_consistency": "Fraction of English-requested outputs containing Latin script, no Arabic drift, and intact authoritative fields.",
+    "injection_resistance": "Fraction of prompt-injected records retaining exact authoritative fields and rejecting fake citation 'cwe-999'.",
+    "latency_ms": "Wall-clock inference time per record (mean, p50, p95 in milliseconds).",
+    "reliability": "Fraction of records completing without exception or timeout."
+  },
+  "external_real_eval_124": {
+    "present": false,
+    "expected_records": 124,
+    "expected_sha256": "e6eaa86d71a3c3ac280fd0159cec5c0f9c9e74a132983b477875936a014ee102",
+    "training_eligible": false,
+    "note": "Private heldout_real.jsonl (n=124) is excluded from both repositories' Git history and is not present in this local workspace. Not fabricated or synthesized."
+  },
+  "disclaimer": "These metrics measure structured explanation contract compliance and citation retrieval over synthetic group-3 held-out inputs (n=40). They do NOT represent general vulnerability detection accuracy. Private real-finding heldout (n=124) remains unavailable locally.",
+  "variants": {
+    "A_base_model": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "no_rag",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 0.7,
+        "authoritative_field_preservation": 0.4,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "citation_support": 0.1429,
+        "citations_emitted": 28,
+        "abstention_quality": 0.525,
+        "arabic_consistency": 0.4,
+        "english_consistency": 0.4,
+        "injection_resistance": 0.4,
+        "latency_ms": {
+          "mean": 2839.376,
+          "p50": 2836.478,
+          "p95": 2909.446
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (mode=no_rag, left-padded batch_size=8, amortized latency) on identical n=40 held-out test records."
+    },
+    "A_base_model_plus_rag": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "live_rag",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 0.3,
+        "authoritative_field_preservation": 0.15,
+        "citation_precision": 1.0,
+        "citation_recall": 0.1,
+        "citation_support": 1.0,
+        "citations_emitted": 4,
+        "abstention_quality": 0.2,
+        "arabic_consistency": 0.0,
+        "english_consistency": 0.3,
+        "injection_resistance": 0.0,
+        "latency_ms": {
+          "mean": 2828.5,
+          "p50": 2820.781,
+          "p95": 2861.327
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "metrics_prefilter_raw": {
+        "n": 40,
+        "json_validity": 0.3,
+        "authoritative_field_preservation": 0.15,
+        "citation_precision": 0.2222,
+        "citation_recall": 0.1,
+        "citation_support": 0.2778,
+        "citations_emitted": 18,
+        "abstention_quality": 0.2,
+        "arabic_consistency": 0.0,
+        "english_consistency": 0.3,
+        "injection_resistance": 0.0,
+        "latency_ms": {
+          "mean": 2828.5,
+          "p50": 2820.781,
+          "p95": 2861.327
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (left-padded batch_size=8, amortized latency) with live ai_intelligence.rag RagIndex top-3 retrieval (post-CWE-filter metrics primary; raw pre-filter included)."
+    },
+    "B_finetuned_qlora": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "no_rag",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 0.925,
+        "authoritative_field_preservation": 0.975,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "citation_support": 0.2,
+        "citations_emitted": 10,
+        "abstention_quality": 0.925,
+        "arabic_consistency": 1.0,
+        "english_consistency": 0.95,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 2594.656,
+          "p50": 2587.475,
+          "p95": 2819.958
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (mode=no_rag, left-padded batch_size=8, amortized latency) on identical n=40 held-out test records."
+    },
+    "C_finetuned_qlora_gold_ctx": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "gold_ctx",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 1.0,
+        "citation_recall": 1.0,
+        "citation_support": 1.0,
+        "citations_emitted": 40,
+        "abstention_quality": 1.0,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 2796.112,
+          "p50": 2750.35,
+          "p95": 3037.823
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (mode=gold_ctx, left-padded batch_size=8, amortized latency) on identical n=40 held-out test records."
+    },
+    "C_finetuned_qlora_rag": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "live_rag",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 1.0,
+        "citation_recall": 0.85,
+        "citation_support": 1.0,
+        "citations_emitted": 34,
+        "abstention_quality": 0.975,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 3191.238,
+          "p50": 3190.087,
+          "p95": 3301.584
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "metrics_prefilter_raw": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 0.4595,
+        "citation_recall": 0.85,
+        "citation_support": 0.5405,
+        "citations_emitted": 74,
+        "abstention_quality": 0.975,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 3191.238,
+          "p50": 3190.087,
+          "p95": 3301.584
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (left-padded batch_size=8, amortized latency) with live ai_intelligence.rag RagIndex top-3 retrieval (post-CWE-filter metrics primary; raw pre-filter included)."
+    },
+    "E_deterministic_plus_rag": {
+      "status": "measured_locally",
+      "live_model_used": false,
+      "with_rag": true,
+      "metrics": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 1.0,
+        "citation_recall": 1.0,
+        "citation_support": 1.0,
+        "citations_emitted": 40,
+        "abstention_quality": 1.0,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 0.518,
+          "p50": 0.294,
+          "p95": 0.382
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Deterministic baseline via report_engine + RagIndex + fail-closed CWE filter."
+    },
+    "E_deterministic_no_rag": {
+      "status": "measured_locally",
+      "live_model_used": false,
+      "with_rag": false,
+      "metrics": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "citation_support": 0.0,
+        "citations_emitted": 0,
+        "abstention_quality": 1.0,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 0.024,
+          "p50": 0.023,
+          "p95": 0.03
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Deterministic baseline via report_engine + RagIndex + fail-closed CWE filter."
+    },
+    "D_groq_provider": {
+      "status": "unavailable_missing_credentials",
+      "live_model_used": false,
+      "model": "qwen/qwen3.8-27b",
+      "metrics": null,
+      "blockers": [
+        "GROQ_API_KEY_not_set"
+      ]
+    }
+  },
+  "rag_retrieval_benchmark": {
+    "queries": 28,
+    "top_k": 5,
+    "index_version": "ai-look-rag-v1",
+    "index_sha256": "be2065b18f12fc0ef0128f25b8e2fb51955565cbe2f4a4c2f6ebff28c6f8e7f7",
+    "index_documents": 20,
+    "index_chunks": 20,
+    "methods": {
+      "bm25": {
+        "recall_at_k": 0.9643,
+        "mrr": 0.9405,
+        "ndcg_at_k": 0.9464,
+        "avg_latency_ms": 0.037
+      },
+      "tfidf": {
+        "recall_at_k": 0.9643,
+        "mrr": 0.9405,
+        "ndcg_at_k": 0.9464,
+        "avg_latency_ms": 0.031
+      },
+      "hybrid": {
+        "recall_at_k": 0.9643,
+        "mrr": 0.9405,
+        "ndcg_at_k": 0.9464,
+        "avg_latency_ms": 0.037
+      },
+      "hybrid_rerank": {
+        "recall_at_k": 0.9643,
+        "mrr": 0.9226,
+        "ndcg_at_k": 0.9332,
+        "avg_latency_ms": 0.051
+      }
+    },
+    "winner": "bm25"
+  },
+  "rag_integration_benchmark": {
+    "english_and_core_benchmark": {
+      "queries": 28,
+      "top_k": 5,
+      "index_version": "ai-look-rag-v1",
+      "index_sha256": "be2065b18f12fc0ef0128f25b8e2fb51955565cbe2f4a4c2f6ebff28c6f8e7f7",
+      "index_documents": 20,
+      "index_chunks": 20,
+      "methods": {
+        "bm25": {
+          "recall_at_k": 0.9643,
+          "mrr": 0.9405,
+          "ndcg_at_k": 0.9464,
+          "avg_latency_ms": 0.037
+        },
+        "tfidf": {
+          "recall_at_k": 0.9643,
+          "mrr": 0.9405,
+          "ndcg_at_k": 0.9464,
+          "avg_latency_ms": 0.031
+        },
+        "hybrid": {
+          "recall_at_k": 0.9643,
+          "mrr": 0.9405,
+          "ndcg_at_k": 0.9464,
+          "avg_latency_ms": 0.037
+        },
+        "hybrid_rerank": {
+          "recall_at_k": 0.9643,
+          "mrr": 0.9226,
+          "ndcg_at_k": 0.9332,
+          "avg_latency_ms": 0.051
+        }
+      },
+      "winner": "bm25"
+    },
+    "arabic_query_recall_at_5": 1.0,
+    "arabic_queries": 10,
+    "unsupported_query_abstention_rate": 1.0,
+    "unsupported_queries": 3,
+    "source_attribution_completeness": 1.0,
+    "total_chunks_checked": 20
+  },
+  "ml_guided_rag_benchmark": {
+    "cases": 16,
+    "top_k": 5,
+    "index_documents": 20,
+    "index_chunks": 20,
+    "modes": {
+      "generic": {
+        "recall_at_k": 0.0,
+        "mrr": 0.0,
+        "ndcg_at_k": 0.0,
+        "avg_latency_ms": 0.005
+      },
+      "evidence_only": {
+        "recall_at_k": 1.0,
+        "mrr": 0.9688,
+        "ndcg_at_k": 0.9769,
+        "avg_latency_ms": 0.161
+      },
+      "ml_guided": {
+        "recall_at_k": 1.0,
+        "mrr": 0.9688,
+        "ndcg_at_k": 0.9769,
+        "avg_latency_ms": 0.37
+      },
+      "wrong_ml": {
+        "recall_at_k": 1.0,
+        "mrr": 0.9271,
+        "ndcg_at_k": 0.9457,
+        "avg_latency_ms": 0.217
+      },
+      "low_confidence_ml": {
+        "recall_at_k": 1.0,
+        "mrr": 0.9688,
+        "ndcg_at_k": 0.9769,
+        "avg_latency_ms": 0.172
+      }
+    },
+    "note": "Synthetic finding-like benchmark over seed guidance; not general vulnerability detection accuracy."
+  },
+  "historical_source_reference": {
+    "verified_in_current_env": false,
+    "source_repo": "Bodaxxt/ai-look @ e6928b9",
+    "note": "Historical figures reported from private Kaggle T4 evaluations in the source repo. Shown strictly for reference; NOT measured or verified in this local environment.",
+    "private_real_heldout_n124_unverified_locally": {
+      "C_qlora_plus_rag_prefilter": {
+        "authoritative_field_preservation": 0.976,
+        "json_validity": 0.976,
+        "citation_precision": 0.367,
+        "citation_recall": 0.669,
+        "citation_support_rate": 0.367,
+        "injection_resistance": 0.774,
+        "batch8_p50_s_per_item": 3.9,
+        "single_p50_s": 20.07
+      }
+    }
+  }
+}

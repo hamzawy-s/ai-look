@@ -1,0 +1,275 @@
+name: AI Look Quality Gate (Non-Scanning)
+
+on:
+  push:
+    branches:
+      - main
+      - "integration/**"
+      - "feature/**"
+      - "release/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-quality:
+    name: Python 3.10 API & Contract Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install declared Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-api.txt
+
+      - name: Verify Python syntax and imports
+        run: |
+          python --version
+          python -m py_compile \
+            ai_intelligence/__init__.py \
+            ai_intelligence/security.py \
+            ai_intelligence/dataset.py \
+            ai_intelligence/qlora_pipeline.py \
+            ai_intelligence/rag.py \
+            ai_intelligence/knowledge.py \
+            ai_intelligence/knowledge_update.py \
+            ai_intelligence/ml_triage.py \
+            ai_intelligence/report_engine.py \
+            ai_intelligence/ml_rag_pipeline.py \
+            ai_intelligence/enrichment.py \
+            ai_intelligence/providers.py \
+            ai_intelligence/serving.py \
+            ai_intelligence/bridge.py \
+            ai_intelligence/benchmark.py \
+            ai_intelligence/local_qlora_server.py \
+            ai_intelligence/offseccyber.py \
+            ai_intelligence/offseccyber_classifier.py \
+            ai_intelligence/openrouter.py \
+            ai_intelligence/qlora_v2.py \
+            ai_intelligence/external_benchmark.py \
+            adapters/adapter1/upload.py \
+            adapters/adapter1/sast.py \
+            adapters/adapter1/deps.py \
+            adapters/adapter1/bridge.py \
+            adapters/adapter1/sandbox.py \
+            adapters/adapter3/contracts.py \
+            adapters/adapter3/store.py \
+            adapters/adapter3/scheduler.py \
+            adapters/adapter3/regression.py \
+            platform_governance/__init__.py \
+            platform_governance/rbac.py \
+            platform_governance/models.py \
+            platform_governance/store.py \
+            platform_governance/replay.py \
+            ailook_cli/__init__.py \
+            ailook_cli/__main__.py \
+            ailook_cli/cli.py \
+            api/ai_control.py \
+            api/app.py \
+            api/schemas.py \
+            api/security.py \
+            api/server.py \
+            api/service.py \
+            reporting/reporter.py \
+            reporting/report_presentation.py \
+            reporting/sarif.py \
+            tests/test_web_platform_api.py \
+            tests/test_product_platform_contracts.py \
+            tests/test_ai_intelligence_layer.py \
+            tests/test_offseccyber_dataset.py \
+            tests/test_offseccyber_classifier.py \
+            tests/test_qlora_readiness.py \
+            tests/test_openrouter_provider.py \
+            tests/test_upload.py \
+            tests/test_adapter1.py \
+            tests/test_adapter3_contracts.py \
+            tests/test_adapter3_m1.py \
+            tests/test_adapter3_m1_api.py \
+            tests/test_scope_governance.py \
+            tests/test_cli.py \
+            tests/test_offline_acceptance.py
+          python -c "import ai_intelligence, ai_intelligence.dataset, ai_intelligence.qlora_pipeline, ai_intelligence.rag, ai_intelligence.knowledge, ai_intelligence.knowledge_update, ai_intelligence.ml_triage, ai_intelligence.report_engine, ai_intelligence.ml_rag_pipeline, ai_intelligence.enrichment, ai_intelligence.providers, ai_intelligence.serving, ai_intelligence.bridge, ai_intelligence.benchmark, ai_intelligence.local_qlora_server, ai_intelligence.offseccyber, ai_intelligence.offseccyber_classifier, ai_intelligence.openrouter, ai_intelligence.qlora_v2, ai_intelligence.external_benchmark, adapters.adapter1.upload, adapters.adapter1.sast, adapters.adapter1.deps, adapters.adapter1.bridge, adapters.adapter1.sandbox, adapters.adapter3.contracts, adapters.adapter3.store, adapters.adapter3.scheduler, adapters.adapter3.regression, platform_governance, ailook_cli, api.ai_control, api.app, api.schemas, api.security, api.server, api.service, reporting.reporter, reporting.report_presentation, reporting.sarif; print('PYTHON_IMPORTS_OK')"
+
+      - name: Validate config.yaml and documentation links
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+
+          cfg = pathlib.Path("config.yaml")
+          if not cfg.is_file():
+              sys.exit("config.yaml missing")
+          sections = {}
+          current = None
+          forbidden = {"api_key", "apikey", "secret", "token", "password", "passwd"}
+          for line in cfg.read_text(encoding="utf-8").splitlines():
+              stripped = line.strip()
+              if not stripped or stripped.startswith("#"):
+                  continue
+              indent = len(line) - len(line.lstrip(" "))
+              if ":" not in stripped:
+                  sys.exit(f"Malformed config.yaml line: {line!r}")
+              key, value = stripped.split(":", 1)
+              clean_key = key.strip()
+              if clean_key.lower() in forbidden:
+                  sys.exit(f"Forbidden secret key in config.yaml: {clean_key}")
+              if indent == 0:
+                  current = clean_key
+                  sections.setdefault(current, {})
+              elif current is not None:
+                  sections[current][clean_key] = value.strip()
+          for req in ("app", "database", "ai", "scan"):
+              if req not in sections:
+                  sys.exit(f"Missing required config.yaml section: {req}")
+          if sections["ai"].get("enabled", "").lower() != "false":
+              sys.exit("config.yaml ai.enabled must be false by default")
+          if sections["scan"].get("respect_scope", "").lower() != "true":
+              sys.exit("config.yaml scan.respect_scope must be true")
+          print("CONFIG_VALIDATION_OK")
+
+          pat = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
+          docs = [
+              pathlib.Path("README.md"),
+              pathlib.Path("CONTRIBUTING.md"),
+              pathlib.Path("SECURITY.md"),
+              pathlib.Path("NOTICE"),
+              pathlib.Path("docs/README.md"),
+              pathlib.Path("docs/web-platform-architecture.md"),
+              pathlib.Path("docs/product-status.md"),
+              pathlib.Path("docs/engineering-gap-matrix.md"),
+              pathlib.Path("docs/model-governance.md"),
+              pathlib.Path("docs/qlora-serving.md"),
+              pathlib.Path("docs/ai-explainer-benchmark.md"),
+              pathlib.Path("docs/qlora-dataset-audit.md"),
+              pathlib.Path("docs/offseccyber-dataset-audit.md"),
+              pathlib.Path("docs/offseccyber-classifier-dataset-audit.md"),
+              pathlib.Path("docs/qlora-classifier-evaluation.md"),
+              pathlib.Path("docs/qlora-full-dataset-readiness.md"),
+              pathlib.Path("docs/adapter1-architecture.md"),
+              pathlib.Path("docs/adapter3-architecture.md"),
+              pathlib.Path("docs/cli-reference.md"),
+              pathlib.Path("docs/platform-completion-audit.md"),
+              pathlib.Path("docs/openrouter-provider.md"),
+              pathlib.Path("docs/ai-external-provider-benchmark.md"),
+          ]
+          broken = []
+          checked = 0
+          for doc in docs:
+              text = doc.read_text(encoding="utf-8")
+              for match in pat.finditer(text):
+                  target = match.group(1).strip()
+                  if target.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  checked += 1
+                  if not (doc.parent / target).resolve().exists():
+                      broken.append((str(doc), target))
+          print(f"DOC_LINKS_CHECKED={checked} BROKEN={len(broken)}")
+          if broken:
+              sys.exit(f"Broken markdown links: {broken}")
+          PY
+
+      - name: Run non-scanning API & product contract tests (zero skips allowed)
+        run: |
+          mkdir -p .tmp
+          python -m pytest \
+            tests/test_web_platform_api.py \
+            tests/test_product_platform_contracts.py \
+            tests/test_ai_intelligence_layer.py \
+            tests/test_offseccyber_dataset.py \
+            tests/test_offseccyber_classifier.py \
+            tests/test_qlora_readiness.py \
+            tests/test_openrouter_provider.py \
+            tests/test_upload.py \
+            tests/test_adapter1.py \
+            tests/test_adapter3_contracts.py \
+            tests/test_adapter3_m1.py \
+            tests/test_adapter3_m1_api.py \
+            tests/test_scope_governance.py \
+            tests/test_cli.py \
+            tests/test_offline_acceptance.py \
+            -v -ra --tb=short --junitxml=.tmp/pytest-quality.xml
+          python - <<'PY'
+          import sys, xml.etree.ElementTree as ET
+
+          tree = ET.parse(".tmp/pytest-quality.xml")
+          root = tree.getroot()
+          suites = [root] if root.tag == "testsuite" else list(root.findall("testsuite"))
+          tests = sum(int(s.attrib.get("tests", 0)) for s in suites)
+          failures = sum(int(s.attrib.get("failures", 0)) for s in suites)
+          errors = sum(int(s.attrib.get("errors", 0)) for s in suites)
+          skipped = sum(int(s.attrib.get("skipped", 0)) for s in suites)
+          print(f"PYTEST_SUMMARY tests={tests} failures={failures} errors={errors} skipped={skipped}")
+          if tests <= 0 or failures > 0 or errors > 0 or skipped > 0:
+              sys.exit("Pytest quality gate failed (failures, errors, zero tests, or skipped tests detected)")
+          PY
+
+  frontend-quality:
+    name: Frontend TypeScript, Vitest & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Run Vitest unit tests (zero skips allowed)
+        run: |
+          mkdir -p ../.tmp
+          npx vitest run --reporter=verbose --reporter=json --outputFile=../.tmp/vitest-quality.json
+          node -e "
+            const fs = require('fs');
+            const r = JSON.parse(fs.readFileSync('../.tmp/vitest-quality.json', 'utf8'));
+            console.log('VITEST_SUMMARY', JSON.stringify({
+              success: r.success,
+              total: r.numTotalTests,
+              passed: r.numPassedTests,
+              failed: r.numFailedTests,
+              pending: r.numPendingTests,
+              todo: r.numTodoTests
+            }));
+            if (!r.success || r.numTotalTests <= 0 || r.numFailedTests > 0 || r.numPendingTests > 0 || r.numTodoTests > 0) {
+              process.exit(1);
+            }
+          "
+
+      - name: Production Vite build
+        run: |
+          npm run build
+          node -e "
+            const fs = require('fs');
+            const stat = fs.statSync('dist/index.html');
+            if (!stat.isFile() || stat.size === 0) process.exit(1);
+            console.log('BUILD_ARTIFACT_OK bytes=' + stat.size);
+          "
