@@ -1,6 +1,6 @@
 # Adapter 1 Architecture Decision Record (ADR)
 
-- **Status:** Accepted (Phase 2 of `integration/qlora-adapter1-completion`)
+- **Status:** Accepted with Limitations (`feature/adapter1-completion`, schema `adapter1.status.v1`, version `1.0.0`) — see [`adapter1-completion-audit.md`](adapter1-completion-audit.md)
 - **Authority:** Core Engine (`core_engine.py`) remains sole authoritative owner of `Finding` identity, fingerprinting, deduplication, and lifecycle. Adapter 2 remains sole owner of DAST and dynamic verification.
 
 ## 1. Decision Summary
@@ -50,10 +50,12 @@ Consequences:
 | SCA | **PyPI** (`requirements*.txt`, `pyproject.toml`), **npm** (`package.json`, `package-lock.json`), **Packagist/PHP** (`composer.json`, `composer.lock`). | Unsupported: Go (`go.mod`/`go.sum`), Rust (`Cargo.toml`/`Cargo.lock`), Maven/Gradle, Ruby (`Gemfile.lock`), NuGet. |
 | Sandbox | None (`unavailable`). | Requires dedicated isolated runtime, resource quotas, network deny-by-default, and explicit authorization outside `lab/`. |
 
-## 5. API & Authorization Surface
+## 5. API, RBAC & Authorization Surface
 
-- `GET /api/v1/adapter1/status` — secret-free status of SAST, SCA, optional Semgrep availability, upload limits, and sandbox (`unavailable`).
-- `POST /api/v1/adapter1/analyze-archive` — protected by existing `SecurityMiddleware` (loopback Host/Origin + `X-AILook-Client: web-console` CSRF header). Accepts streamed raw `application/zip` only (strict 10 MiB upload cap). **No arbitrary filesystem path parameter is exposed.** Workspace and uploaded archive are removed unconditionally in `finally`.
+- `GET /api/v1/adapter1/status` — secret-free status (`schema_version="adapter1.status.v1"`, `version="1.0.0"`, `acceptance_status="ACCEPTED_WITH_LIMITATIONS"`), per-component readiness states (`component_states`), single-source enforced `api_limits`, dependency/config metadata (`dependencies`), documentation references, and sandbox (`deferred` / `unavailable`).
+- `POST /api/v1/adapter1/analyze-archive` — protected by existing `SecurityMiddleware` (loopback Host/Origin + `X-AILook-Client: web-console` CSRF header) and optional `X-AILook-Role` RBAC check (`viewer` denied `403 PERMISSION_DENIED`; `analyst`/`admin` allowed; omitted header defaults to `admin` for backward compatibility). Supports `modes`, `include_sarif`, `include_source_hints` (`SourceHintBundle` projection), and validated `workspace_id` (`[A-Za-z0-9._-]{1,64}`, no `..`) for temp workspace isolation. Accepts streamed raw `application/zip` only (`ADAPTER1_MAX_UPLOAD_BYTES = 10 MiB`, `ADAPTER1_API_LIMITS`: `2,000` files / `5 MiB` per file / `50 MiB` total). **No arbitrary filesystem path parameter is exposed.** Uploaded archive and workspace-scoped temp directories are removed unconditionally in `finally`.
+
+Package exports and version constants are exposed from [`adapters/adapter1/__init__.py`](../adapters/adapter1/__init__.py). See [`adapter1-completion-audit.md`](adapter1-completion-audit.md) for the complete component acceptance matrix, dependency governance table, and test traceability.
 
 ## 6. Recommended GitHub PR Disposition (Do NOT Close Automatically)
 

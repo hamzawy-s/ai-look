@@ -28,6 +28,7 @@ All top-level status docs and [`README.md`](../README.md) use these six labels c
 ## Adapter Architecture
 
 - [`adapter1-architecture.md`](adapter1-architecture.md) — Adapter 1 ADR (upload, offline AST SAST, SCA, SARIF 2.1.0, `SourceHintBundle`, deferred `DockerSandbox`).
+- [`adapter1-completion-audit.md`](adapter1-completion-audit.md) — Adapter 1 completion audit, acceptance matrix (`ACCEPTED WITH LIMITATIONS`), dependency governance, and test traceability.
 - [`adapter2-unified-architecture.md`](adapter2-unified-architecture.md) — Adapter 2 unified assessment architecture.
 - [`adapter2-final-handover-report.md`](adapter2-final-handover-report.md) — Adapter 2 Phases 0–25 handover report.
 - [`adapter2-roadmap.md`](adapter2-roadmap.md) — Adapter 2 roadmap.

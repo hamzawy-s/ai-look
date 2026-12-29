@@ -134,7 +134,7 @@ See detailed design records:
 | Directory / File | Responsibility | Documentation |
 |---|---|---|
 | `core_engine.py` | Authoritative `Finding` model, `DeduplicationEngine`, `DatabaseManager`, `FindingsPipeline` | [`docs/platform-completion-audit.md`](docs/platform-completion-audit.md) |
-| `adapters/adapter1/` | Archive upload, offline Python AST SAST, bounded JS/TS/PHP checks, SCA, SARIF/source-hint bridge, deferred `sandbox.py` | [`docs/adapter1-architecture.md`](docs/adapter1-architecture.md) |
+| `adapters/adapter1/` | Archive upload, offline Python AST SAST, bounded JS/TS/PHP checks, SCA, SARIF/source-hint bridge, deferred `sandbox.py` | [`docs/adapter1-architecture.md`](docs/adapter1-architecture.md) · [`docs/adapter1-completion-audit.md`](docs/adapter1-completion-audit.md) |
 | `adapters/adapter2/` | Authorized DAST, scope/request/budget controls, verifiers, Mission DAG, App Intelligence, Authz Matrix, Benchmark Platform | [`docs/adapter2-final-handover-report.md`](docs/adapter2-final-handover-report.md) |
 | `adapters/adapter3/` | Persistent schedule store & historical regression bookkeeping (**Frozen at M1**) | [`docs/adapter3-architecture.md`](docs/adapter3-architecture.md) |
 | `adapters/shared/ai/` | Shared `ModelProviderManager` and Encrypt-then-MAC secret vault | [`docs/web-platform-architecture.md`](docs/web-platform-architecture.md) |
