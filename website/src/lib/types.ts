@@ -791,3 +791,11 @@ export interface Adapter3StatusResponse {
   executes_security_scans: boolean;
   next_milestone: string;
 }
+
+export interface GovernanceStatusResponse {
+  platform: string;
+  cli_mode: string;
+  network_operations_enabled: boolean;
+  components: Record<string, { state: string; note?: string; activates_network_operations?: boolean }>;
+  fixtures?: Array<{ fixture_id: string; title: string; network_used: boolean; synthetic: boolean }>;
+}

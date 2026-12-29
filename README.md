@@ -205,6 +205,8 @@ No environment variables are required by the current entry point. Do not put cre
 
 ## Usage
 
+Use the offline administrative CLI (`ai-look` / `python -m ailook_cli` / `python main.py <cmd>`) for status, scope documentation, session management, config validation, synthetic fixture replay, findings inspection, EN/AR report export, audit history, and AI metadata — see [`docs/cli-reference.md`](docs/cli-reference.md) and [`docs/platform-completion-audit.md`](docs/platform-completion-audit.md).
+
 Zero-argument invocation initializes and closes the Core Engine:
 
 ```powershell

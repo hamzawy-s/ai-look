@@ -1,6 +1,7 @@
 import type {
   Adapter1StatusResponse,
   Adapter3StatusResponse,
+  GovernanceStatusResponse,
   AIControlCenterResponse,
   AIExplainerBenchmarkResponse,
   AIOverviewResponse,
@@ -266,4 +267,5 @@ export const api = {
     ),
   adapter1Status: () => request<Adapter1StatusResponse>('/api/v1/adapter1/status'),
   adapter3Status: () => request<Adapter3StatusResponse>('/api/v1/adapter3/status'),
+  governanceStatus: () => request<GovernanceStatusResponse>('/api/v1/governance/status'),
 };

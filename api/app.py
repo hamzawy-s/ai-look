@@ -16,8 +16,11 @@ from .schemas import (
     CancelAdapter3ScheduleRequest,
     CompareRegressionObservationsRequest,
     CreateAdapter3ScheduleRequest,
+    CreateGovernanceScopeRequest,
+    CreateGovernanceSessionRequest,
     CreateMissionRequest,
     GenerateReportRequest,
+    GovernanceReplayRequest,
     IngestHarRequest,
     KnowledgeUpdateRequest,
     MissionTransitionRequest,
@@ -30,6 +33,7 @@ from .schemas import (
     RunMissionRequest,
     ToggleProviderRequest,
     UpdateAdapter3ScheduleRequest,
+    UpdateGovernanceScopeRequest,
     ValidateAuthzSpecRequest,
     ValidateScopeRequest,
 )
@@ -515,6 +519,88 @@ def create_app(
         return await service.list_adapter3_audit(
             tenant_id=tenant_id, workspace_id=workspace_id, limit=limit
         )
+
+    # ------------------------------------ Platform Governance & Offline Replay
+    @app.get("/api/v1/governance/status")
+    async def governance_status_endpoint():
+        return service.get_governance_status()
+
+    @app.get("/api/v1/governance/scopes")
+    async def governance_list_scopes(workspace_id: str = Query(default="default", min_length=1, max_length=128)):
+        return await service.list_governance_scopes(workspace_id=workspace_id)
+
+    @app.post("/api/v1/governance/scopes")
+    async def governance_create_scope(request: Request, req: CreateGovernanceScopeRequest):
+        try:
+            return await service.create_governance_scope(req, raw_role=request.headers.get("x-ailook-role"))
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/governance/scopes/{scope_id}")
+    async def governance_get_scope(scope_id: str, workspace_id: str = Query(default="default", min_length=1, max_length=128)):
+        try:
+            return await service.get_governance_scope(scope_id, workspace_id=workspace_id)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.patch("/api/v1/governance/scopes/{scope_id}")
+    async def governance_update_scope(scope_id: str, request: Request, req: UpdateGovernanceScopeRequest):
+        try:
+            return await service.update_governance_scope(scope_id, req, raw_role=request.headers.get("x-ailook-role"))
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/governance/scopes/{scope_id}/history")
+    async def governance_scope_history(scope_id: str, workspace_id: str = Query(default="default", min_length=1, max_length=128)):
+        return await service.get_governance_scope_history(scope_id, workspace_id=workspace_id)
+
+    @app.get("/api/v1/governance/sessions")
+    async def governance_list_sessions(workspace_id: str = Query(default="default", min_length=1, max_length=128)):
+        return await service.list_governance_sessions(workspace_id=workspace_id)
+
+    @app.post("/api/v1/governance/sessions")
+    async def governance_create_session(request: Request, req: CreateGovernanceSessionRequest):
+        try:
+            return await service.create_governance_session(req, raw_role=request.headers.get("x-ailook-role"))
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/governance/sessions/{session_id}")
+    async def governance_get_session(session_id: str, workspace_id: str = Query(default="default", min_length=1, max_length=128)):
+        try:
+            return await service.get_governance_session(session_id, workspace_id=workspace_id)
+        except ServiceError as err:
+            _raise_http(err)
+
+    @app.get("/api/v1/governance/sessions/{session_id}/findings")
+    async def governance_session_findings(
+        session_id: str,
+        workspace_id: str = Query(default="default", min_length=1, max_length=128),
+        severity: Optional[str] = Query(default=None),
+        status: Optional[str] = Query(default=None),
+        source: Optional[str] = Query(default=None),
+        cwe: Optional[str] = Query(default=None),
+    ):
+        return await service.list_governance_session_findings(
+            session_id, workspace_id=workspace_id, severity=severity, status=status, source=source, cwe_id=cwe
+        )
+
+    @app.get("/api/v1/governance/sessions/{session_id}/audit")
+    async def governance_session_audit(
+        session_id: str,
+        workspace_id: str = Query(default="default", min_length=1, max_length=128),
+        limit: int = Query(default=100, ge=1, le=500),
+    ):
+        return await service.list_governance_session_audit(
+            session_id, workspace_id=workspace_id, limit=limit
+        )
+
+    @app.post("/api/v1/governance/replay/{fixture_id}")
+    async def governance_replay(fixture_id: str, request: Request, req: GovernanceReplayRequest):
+        try:
+            return await service.run_governance_replay(fixture_id, req, raw_role=request.headers.get("x-ailook-role"))
+        except ServiceError as err:
+            _raise_http(err)
 
     # ----------------------------------------------- Built SPA static serving
     dist_dir = root / "website" / "dist"

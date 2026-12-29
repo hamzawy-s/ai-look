@@ -218,6 +218,11 @@ class AILookApplicationService:
         a3store = Adapter3Store(self.db_path)
         await a3store.connect()
         await a3store.close()
+        from platform_governance.store import PlatformGovernanceStore
+
+        pgstore = PlatformGovernanceStore(self.db_path)
+        await pgstore.connect()
+        await pgstore.close()
         async with self._ai_lock:
             if not self._ai_connected:
                 await self._ai_manager.connect()
@@ -2139,5 +2144,291 @@ class AILookApplicationService:
                 tenant_id=tenant_id, workspace_id=workspace_id, limit=limit
             )
             return {"events": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    # ------------------------------------ Platform Governance & Offline Replay
+    @staticmethod
+    def _gov_role(raw_role: Optional[str]):
+        from platform_governance.rbac import Role, parse_role
+
+        try:
+            return parse_role(raw_role, default=Role.ADMIN)
+        except ValueError as exc:
+            raise ServiceError(400, "INVALID_ROLE", f"Invalid RBAC role: {raw_role!r}") from exc
+
+    def get_governance_status(self) -> Dict[str, Any]:
+        from ailook_cli.cli import build_platform_status
+        from platform_governance.replay import list_offline_fixtures
+
+        st = build_platform_status()
+        st["fixtures"] = list_offline_fixtures()
+        return st
+
+    async def create_governance_scope(self, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeGovernanceRecord,
+            TargetInventoryItem,
+            require_permission,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.MANAGE_SCOPES)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        now = datetime.now(timezone.utc)
+        try:
+            rec = ScopeGovernanceRecord(
+                scope_id=req.scope_id,
+                workspace_id=req.workspace_id,
+                name=req.name,
+                authorized_owner=req.authorized_owner,
+                authorization_reference=req.authorization_reference,
+                valid_from=self._parse_iso_ts(req.valid_from, "valid_from"),
+                valid_until=self._parse_iso_ts(req.valid_until, "valid_until"),
+                targets=[TargetInventoryItem(**t.model_dump()) for t in req.targets],
+                exclusions=list(req.exclusions),
+                created_by=req.actor,
+                created_at=now,
+                updated_at=now,
+            )
+        except (ValidationError, ValueError) as exc:
+            raise ServiceError(400, "INVALID_SCOPE", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            saved = await store.create_scope(rec, actor=req.actor, role=role.value)
+            return {"scope": {**saved.model_dump(mode="json"), "authorization_status": saved.authorization_status()}}
+        except Exception as exc:
+            if "UNIQUE constraint" in str(exc):
+                raise ServiceError(409, "DUPLICATE_SCOPE", f"Scope '{req.scope_id}' already exists.")
+            raise
+        finally:
+            await store.close()
+
+    async def list_governance_scopes(self, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_scopes(workspace_id=workspace_id)
+            return {
+                "scopes": [
+                    {**r.model_dump(mode="json"), "authorization_status": r.authorization_status()}
+                    for r in rows
+                ]
+            }
+        finally:
+            await store.close()
+
+    async def get_governance_scope(self, scope_id: str, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            sc = await store.get_scope(scope_id, workspace_id=workspace_id)
+            if sc is None:
+                raise ServiceError(404, "SCOPE_NOT_FOUND", f"Scope not found: {scope_id}")
+            return {"scope": {**sc.model_dump(mode="json"), "authorization_status": sc.authorization_status()}}
+        finally:
+            await store.close()
+
+    async def update_governance_scope(self, scope_id: str, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeNotFoundError,
+            TargetInventoryItem,
+            require_permission,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.MANAGE_SCOPES)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            try:
+                upd = await store.update_scope(
+                    scope_id,
+                    workspace_id=req.workspace_id,
+                    actor=req.actor,
+                    role=role.value,
+                    change_summary=req.change_summary,
+                    name=req.name,
+                    authorized_owner=req.authorized_owner,
+                    authorization_reference=req.authorization_reference,
+                    valid_from=self._parse_iso_ts(req.valid_from, "valid_from") if req.valid_from else None,
+                    valid_until=self._parse_iso_ts(req.valid_until, "valid_until") if req.valid_until else None,
+                    targets=[TargetInventoryItem(**t.model_dump()) for t in req.targets] if req.targets is not None else None,
+                    exclusions=list(req.exclusions) if req.exclusions is not None else None,
+                )
+            except ScopeNotFoundError as exc:
+                raise ServiceError(404, "SCOPE_NOT_FOUND", str(exc))
+            except (ValidationError, ValueError) as exc:
+                raise ServiceError(400, "INVALID_SCOPE", str(exc))
+            return {"scope": {**upd.model_dump(mode="json"), "authorization_status": upd.authorization_status()}}
+        finally:
+            await store.close()
+
+    async def get_governance_scope_history(self, scope_id: str, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            revs = await store.list_scope_revisions(scope_id, workspace_id=workspace_id)
+            return {"revisions": [r.model_dump(mode="json") for r in revs]}
+        finally:
+            await store.close()
+
+    async def create_governance_session(self, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            ExpiredScopeError,
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeNotFoundError,
+            require_permission,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.WRITE_SESSIONS)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            try:
+                sess = await store.create_session(
+                    workspace_id=req.workspace_id,
+                    project_id=req.project_id,
+                    name=req.name,
+                    scope_id=req.scope_id,
+                    actor=req.actor,
+                    role=role.value,
+                    session_id=req.session_id,
+                    metadata=req.metadata,
+                    allow_expired_inspection=req.allow_expired_inspection,
+                )
+            except ScopeNotFoundError as exc:
+                raise ServiceError(404, "SCOPE_NOT_FOUND", str(exc))
+            except ExpiredScopeError as exc:
+                raise ServiceError(409, "SCOPE_EXPIRED", str(exc))
+            return {"session": sess.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def list_governance_sessions(self, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_sessions(workspace_id=workspace_id)
+            return {"sessions": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def get_governance_session(self, session_id: str, *, workspace_id: str) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            sess = await store.get_session(session_id, workspace_id=workspace_id)
+            if sess is None:
+                raise ServiceError(404, "SESSION_NOT_FOUND", f"Session not found: {session_id}")
+            return {"session": sess.model_dump(mode="json")}
+        finally:
+            await store.close()
+
+    async def list_governance_session_findings(
+        self,
+        session_id: str,
+        *,
+        workspace_id: str,
+        severity: Optional[str] = None,
+        status: Optional[str] = None,
+        source: Optional[str] = None,
+        cwe_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_session_findings(
+                workspace_id=workspace_id,
+                session_id=session_id,
+                severity=severity,
+                status=status,
+                source=source,
+                cwe_id=cwe_id,
+            )
+            return {"findings": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def list_governance_session_audit(
+        self, session_id: str, *, workspace_id: str, limit: int = 100
+    ) -> Dict[str, Any]:
+        from platform_governance import PlatformGovernanceStore
+
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            rows = await store.list_audit_events(
+                workspace_id=workspace_id, session_id=session_id, limit=limit
+            )
+            return {"events": [r.model_dump(mode="json") for r in rows]}
+        finally:
+            await store.close()
+
+    async def run_governance_replay(self, fixture_id: str, req: Any, *, raw_role: Optional[str]) -> Dict[str, Any]:
+        from platform_governance import (
+            ExpiredScopeError,
+            Permission,
+            PermissionDeniedError,
+            PlatformGovernanceStore,
+            ScopeNotFoundError,
+            SessionNotFoundError,
+            require_permission,
+            run_offline_fixture_replay,
+        )
+
+        role = self._gov_role(raw_role)
+        try:
+            require_permission(role, Permission.RUN_OFFLINE_REPLAY)
+        except PermissionDeniedError as exc:
+            raise ServiceError(403, "PERMISSION_DENIED", str(exc))
+        store = PlatformGovernanceStore(self.db_path)
+        await store.connect()
+        try:
+            try:
+                return await run_offline_fixture_replay(
+                    store,
+                    fixture_id=fixture_id,
+                    workspace_id=req.workspace_id,
+                    session_id=req.session_id,
+                    actor=req.actor,
+                    role=role.value,
+                )
+            except (SessionNotFoundError, ScopeNotFoundError) as exc:
+                raise ServiceError(404, "NOT_FOUND", str(exc))
+            except ExpiredScopeError as exc:
+                raise ServiceError(409, "SCOPE_EXPIRED", str(exc))
+            except ValueError as exc:
+                raise ServiceError(400, "INVALID_FIXTURE", str(exc))
         finally:
             await store.close()

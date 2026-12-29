@@ -226,3 +226,54 @@ class CompareRegressionObservationsRequest(_StrictModel):
     baseline: List[ObservationInput] = Field(default_factory=list, max_length=2000)
     current: List[ObservationInput] = Field(default_factory=list, max_length=2000)
     actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class GovernanceTargetInput(_StrictModel):
+    asset_id: str = Field(min_length=1, max_length=128)
+    hostname_or_identifier: str = Field(min_length=1, max_length=256)
+    environment: Literal["dev", "staging", "lab", "prod"] = "lab"
+    description: str = Field(default="", max_length=400)
+    excluded: bool = False
+
+
+class CreateGovernanceScopeRequest(_StrictModel):
+    scope_id: str = Field(min_length=3, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=200)
+    authorized_owner: str = Field(min_length=1, max_length=200)
+    authorization_reference: str = Field(min_length=3, max_length=256)
+    valid_from: str
+    valid_until: str
+    targets: List[GovernanceTargetInput] = Field(default_factory=list)
+    exclusions: List[str] = Field(default_factory=list)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class UpdateGovernanceScopeRequest(_StrictModel):
+    workspace_id: str = Field(min_length=1, max_length=128)
+    change_summary: str = Field(min_length=1, max_length=400)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    authorized_owner: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    authorization_reference: Optional[str] = Field(default=None, min_length=3, max_length=256)
+    valid_from: Optional[str] = None
+    valid_until: Optional[str] = None
+    targets: Optional[List[GovernanceTargetInput]] = None
+    exclusions: Optional[List[str]] = None
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class CreateGovernanceSessionRequest(_StrictModel):
+    session_id: Optional[str] = Field(default=None, min_length=3, max_length=128)
+    workspace_id: str = Field(min_length=1, max_length=128)
+    project_id: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=200)
+    scope_id: str = Field(min_length=3, max_length=128)
+    allow_expired_inspection: bool = False
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)
+
+
+class GovernanceReplayRequest(_StrictModel):
+    workspace_id: str = Field(min_length=1, max_length=128)
+    session_id: str = Field(min_length=3, max_length=128)
+    actor: str = Field(default="WebOperator", min_length=1, max_length=128)

@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Target,
 } from 'lucide-react';
-import type { Adapter1StatusResponse, Adapter3StatusResponse, HealthResponse, OverviewResponse, PageId } from '../lib/types';
+import type { Adapter1StatusResponse, Adapter3StatusResponse, GovernanceStatusResponse, HealthResponse, OverviewResponse, PageId } from '../lib/types';
 import { api } from '../lib/api';
 import {
   EmptyState,
@@ -45,6 +45,7 @@ export function CommandCenterPage({
   const hasRunning = (overview?.counts.missions_active ?? 0) > 0 || (health?.active_background_jobs ?? 0) > 0;
   const [a1Status, setA1Status] = useState<Adapter1StatusResponse | null>(null);
   const [a3Status, setA3Status] = useState<Adapter3StatusResponse | null>(null);
+  const [govStatus, setGovStatus] = useState<GovernanceStatusResponse | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +64,14 @@ export function CommandCenterPage({
       })
       .catch(() => {
         if (active) setA3Status(null);
+      });
+    api
+      .governanceStatus()
+      .then((res) => {
+        if (active) setGovStatus(res);
+      })
+      .catch(() => {
+        if (active) setGovStatus(null);
       });
     return () => {
       active = false;
@@ -118,6 +127,7 @@ export function CommandCenterPage({
             </span>
             <span className="font-mono-num text-[var(--text-muted)]">
               AI Decision Authority: <span className="text-[var(--accent-violet)]">FALSE (ADVISORY)</span>
+              {govStatus?.cli_mode ? ` · CLI: ${govStatus.cli_mode}` : ''}
             </span>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
