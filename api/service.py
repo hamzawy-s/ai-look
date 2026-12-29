@@ -1801,3 +1801,46 @@ class AILookApplicationService:
                         "details": json.loads(row[7] or "{}"),
                     })
         return events
+
+    # ------------------------------------------------- Adapter 1 (Static / SCA)
+    def get_adapter1_status(self) -> Dict[str, Any]:
+        from adapters.adapter1.bridge import adapter1_status
+
+        return adapter1_status()
+
+    def analyze_adapter1_archive(
+        self,
+        zip_path: Path,
+        *,
+        modes: Sequence[str] = ("sast", "sca"),
+        include_sarif: bool = False,
+    ) -> Dict[str, Any]:
+        from adapters.adapter1.bridge import analyze_zip_archive
+        from adapters.adapter1.deps import LocalAdvisoryProvider
+        from adapters.adapter1.upload import UploadLimits, UploadValidationError
+
+        ws_root = self.workspace_root / ".tmp" / "adapter1-ws"
+        ws_root.mkdir(parents=True, exist_ok=True)
+        limits = UploadLimits(
+            max_files=2000,
+            max_file_bytes=5 * 1024 * 1024,
+            max_total_bytes=50 * 1024 * 1024,
+            max_depth=16,
+            max_compression_ratio=100.0,
+        )
+        try:
+            result = analyze_zip_archive(
+                zip_path,
+                limits=limits,
+                temp_root=ws_root,
+                modes=modes,
+                sca_provider=LocalAdvisoryProvider(),
+                enable_semgrep=False,
+                include_sarif=include_sarif,
+            )
+        except UploadValidationError as exc:
+            raise ServiceError(400, exc.code, exc.message)
+        return {
+            **result,
+            "findings": [f.model_dump(mode="json") for f in result["findings"]],
+        }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Activity,
@@ -13,7 +13,8 @@ import {
   ShieldCheck,
   Target,
 } from 'lucide-react';
-import type { HealthResponse, OverviewResponse, PageId } from '../lib/types';
+import type { Adapter1StatusResponse, HealthResponse, OverviewResponse, PageId } from '../lib/types';
+import { api } from '../lib/api';
 import {
   EmptyState,
   OriginBadge,
@@ -42,6 +43,22 @@ export function CommandCenterPage({
 }) {
   const counts = overview?.counts;
   const hasRunning = (overview?.counts.missions_active ?? 0) > 0 || (health?.active_background_jobs ?? 0) > 0;
+  const [a1Status, setA1Status] = useState<Adapter1StatusResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .adapter1Status()
+      .then((res) => {
+        if (active) setA1Status(res);
+      })
+      .catch(() => {
+        if (active) setA1Status(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -213,10 +230,12 @@ export function CommandCenterPage({
               </div>
               <p className="mt-2 text-xs text-[var(--text-secondary)]">
                 {a.id === 'adapter1'
-                  ? 'SAST, SCA & isolated pre-deployment checks. Kept architecturally separate from Adapter 2.'
+                  ? a1Status?.sast && a1Status?.sandbox
+                    ? `Canonical SAST (${a1Status.sast.builtin_engine}), SCA & hardened ZIP upload ready. Sandbox: ${a1Status.sandbox.available ? 'ready' : 'unavailable'}. Advisory OPEN findings only.`
+                    : 'SAST, SCA & isolated pre-deployment checks. Kept architecturally separate from Adapter 2.'
                   : a.id === 'adapter2'
                     ? 'Active local engine wired to Missions, DAG Tasks, App State Graph, Verifiers, and Core Findings.'
-                    : 'Scheduled scans, regression tracking, SDK & notifications. Kept outside Adapter 2.'}
+                    : 'Architecture & typed contracts only (not a live runtime). Kept outside Adapter 2.'}
               </p>
             </TelemetryCard>
           ))}

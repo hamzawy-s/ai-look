@@ -1,4 +1,5 @@
 import type {
+  Adapter1StatusResponse,
   AIControlCenterResponse,
   AIExplainerBenchmarkResponse,
   AIOverviewResponse,
@@ -262,4 +263,5 @@ export const api = {
       '/api/v1/ai/knowledge/rollback',
       { method: 'POST', body: JSON.stringify({}) },
     ),
+  adapter1Status: () => request<Adapter1StatusResponse>('/api/v1/adapter1/status'),
 };

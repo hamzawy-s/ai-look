@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -326,6 +326,81 @@ def create_app(
     @app.get("/api/v1/audit/events")
     async def audit_events(limit: int = Query(default=100, ge=1, le=500)):
         return {"events": await service.list_audit_events(limit=limit)}
+
+    # ------------------------------------------------- Adapter 1 (Static / SCA)
+    @app.get("/api/v1/adapter1/status")
+    async def adapter1_status_endpoint():
+        return service.get_adapter1_status()
+
+    @app.post("/api/v1/adapter1/analyze-archive")
+    async def adapter1_analyze_archive(
+        request: Request,
+        modes: str = Query(default="sast,sca"),
+        include_sarif: bool = Query(default=False),
+    ):
+        import secrets
+        from pathlib import Path as _Path
+
+        # Reject any attempt to supply a local filesystem path via query params
+        forbidden_params = {"path", "source_path", "dir", "directory", "file_path", "zip_path"}
+        if any(k.lower() in forbidden_params for k in request.query_params.keys()):
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "ARBITRARY_PATH_FORBIDDEN",
+                    "message": "Arbitrary filesystem path parameters are not permitted; stream a ZIP archive body instead.",
+                },
+            )
+
+        content_type = (request.headers.get("content-type") or "").lower()
+        if "zip" not in content_type:
+            raise HTTPException(
+                status_code=415,
+                detail={
+                    "code": "UNSUPPORTED_MEDIA_TYPE",
+                    "message": "Expected raw application/zip request body.",
+                },
+            )
+
+        parsed_modes = [m.strip().lower() for m in modes.split(",") if m.strip()]
+        if not parsed_modes or any(m not in {"sast", "sca"} for m in parsed_modes):
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "INVALID_MODES", "message": "modes must be a comma-separated subset of 'sast,sca'."},
+            )
+
+        max_upload_bytes = 10 * 1024 * 1024
+        tmp_dir = _Path(service.workspace_root) / ".tmp" / "adapter1-uploads"
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        tmp_zip = tmp_dir / f"upload-{secrets.token_hex(8)}.zip"
+        received = 0
+        try:
+            with tmp_zip.open("wb") as fh:
+                async for chunk in request.stream():
+                    if not chunk:
+                        continue
+                    received += len(chunk)
+                    if received > max_upload_bytes:
+                        raise HTTPException(
+                            status_code=413,
+                            detail={
+                                "code": "UPLOAD_TOO_LARGE",
+                                "message": f"Uploaded archive exceeds maximum size of {max_upload_bytes} bytes.",
+                            },
+                        )
+                    fh.write(chunk)
+            if received == 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail={"code": "EMPTY_ARCHIVE", "message": "Uploaded archive body is empty."},
+                )
+            return service.analyze_adapter1_archive(
+                tmp_zip, modes=parsed_modes, include_sarif=include_sarif
+            )
+        except ServiceError as err:
+            _raise_http(err)
+        finally:
+            tmp_zip.unlink(missing_ok=True)
 
     # ----------------------------------------------- Built SPA static serving
     dist_dir = root / "website" / "dist"

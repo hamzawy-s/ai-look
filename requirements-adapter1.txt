@@ -1,0 +1,10 @@
+# Optional Adapter 1 external SAST engine dependencies.
+# Intentionally NOT included in requirements-dev.txt or the core non-scanning CI gate.
+#
+# Semgrep carries an LGPL-2.1 license and downloads rulesets if --metrics is not off.
+# AI Look invokes it with --metrics=off only when enable_semgrep=True explicitly.
+#
+# Install only in an isolated scanning environment:
+#   pip install -r requirements-adapter1.txt
+#
+# semgrep==1.190.0

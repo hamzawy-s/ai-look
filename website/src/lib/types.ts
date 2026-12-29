@@ -747,3 +747,36 @@ export interface ExternalProviderBenchmarkResponse {
     }
   >;
 }
+
+export interface Adapter1StatusResponse {
+  component: string;
+  state: string;
+  sast: {
+    canonical_module: string;
+    builtin_engine: string;
+    semgrep_optional: {
+      enabled_by_default: boolean;
+      binary_available: boolean;
+      license: string;
+    };
+  };
+  sca: {
+    canonical_module: string;
+    supported_ecosystems: string[];
+    unsupported_ecosystems: string[];
+  };
+  upload: {
+    canonical_module: string;
+    state: string;
+  };
+  sandbox: {
+    available: boolean;
+    state: string;
+    reason: string;
+  };
+  authority_contract: {
+    authoritative_confirmation: boolean;
+    default_finding_status: string;
+    requires_human_review: boolean;
+  };
+}
