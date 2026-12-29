@@ -1,8 +1,10 @@
 # AI Look — Platform Completion & Acceptance Audit
 
-**Branch:** `integration/platform-cli-completion` | **Baseline:** `ddf54425965fd45123ae800f87f0adeb010886cf`  
-**Adapter 3 Status:** **FROZEN & OUT OF SCOPE** *(untouched during this mission)*  
+**Branch:** `integration/platform-cli-completion` (reconciled on `release/github-readiness-readme`) | **Baseline:** `ddf54425965fd45123ae800f87f0adeb010886cf`  
+**Adapter 3 Status:** **Frozen (M1 Only)** *(untouched since `ddf5442`)*  
 **Core Engine Authority:** `core_engine.py` *(untouched; sole authority for findings, status, severity, CWE, CVSS, fingerprint)*
+
+See also [`docs/README.md`](README.md), [`docs/engineering-gap-matrix.md`](engineering-gap-matrix.md), and [`docs/model-governance.md`](model-governance.md).
 
 ---
 

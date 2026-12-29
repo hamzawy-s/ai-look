@@ -1,0 +1,54 @@
+AI Look — Third-Party Notices and Attribution
+===============================================
+
+Project License Status
+----------------------
+AI Look does NOT yet include a root LICENSE file. Pending an explicit licensing
+decision by the project owners, default copyright applies to original project
+source code. This NOTICE file does not grant a license to AI Look itself and
+does not assert that derived model weights or aggregated datasets are
+redistributable.
+
+Third-Party Models (Not Bundled in This Repository)
+---------------------------------------------------
+- Qwen/Qwen2.5-1.5B-Instruct
+  Source: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+  Pinned revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+  Declared license: Apache-2.0
+
+Third-Party Datasets (Not Bundled in This Repository)
+-----------------------------------------------------
+- PentesterFlow/OffsecCyber
+  Source: https://huggingface.co/datasets/PentesterFlow/OffsecCyber
+  Pinned snapshot: e2aa04114f466659701cf999dfa27a2ebf7054ef
+  Repository-level declared license: Apache-2.0
+  PROVENANCE WARNING: OffsecCyber aggregates multiple upstream sources
+  (including qwen_cve, NVD CVE 2.0 annual feeds, HackerOne reports,
+  PortSwigger Academy labs, web_offensive_elite_v2_sft, and CVEProject/cvelistV5).
+  Underlying source terms and attribution obligations MUST be reviewed by legal
+  counsel before redistributing any dataset slices or derived model weights.
+  Raw, curated, and split dataset files are excluded from Git.
+
+Authoritative Knowledge & Advisory Sources (Fetched/Cached Externally)
+----------------------------------------------------------------------
+- MITRE CWE (Common Weakness Enumeration) — https://cwe.mitre.org/
+  Seed citation documents in Hybrid RAG retain MITRE attribution.
+- NVD (National Vulnerability Database) — https://nvd.nist.gov/
+  This product uses data from the NVD API but is not endorsed or certified by the NVD.
+- CISA Known Exploited Vulnerabilities (KEV) Catalog — https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+- FIRST EPSS (Exploit Prediction Scoring System) — https://www.first.org/epss/
+- OSV (Open Source Vulnerabilities) — https://osv.dev/
+
+Optional External Security Tools (Not Installed in Core CI)
+-----------------------------------------------------------
+- Semgrep (optional Adapter 1 backend, commented in requirements-adapter1.txt)
+  Declared license: LGPL-2.1
+  Invoked only when explicitly opted in with --metrics=off inside an isolated
+  scanning environment.
+
+Core Runtime & Frontend Dependencies
+------------------------------------
+Python packages are declared in requirements.txt, requirements-dev.txt,
+requirements-api.txt, and requirements-qlora.txt. JavaScript/TypeScript packages
+are declared in website/package.json and website/package-lock.json. Each
+package remains subject to its respective upstream license.
