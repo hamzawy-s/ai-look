@@ -75,11 +75,12 @@ Open `http://127.0.0.1:5173/` while `python -m api.server` runs on `127.0.0.1:84
 | `POST` | `/api/v1/ai/knowledge/rollback` | Roll back RAG index to validated `.previous` snapshot (CSRF protected) |
 | `POST` | `/api/v1/ai/rag/search` | Hybrid BM25+TF-IDF+RRF search over active RAG index (CSRF protected) |
 | `GET` | `/api/v1/benchmarks/ai-explainer` | 11-metric explainer contract & Hybrid RAG retrieval benchmark JSON |
+| `GET` | `/api/v1/benchmarks/external-comparison` | OffsecCyber (`n=30`), QLoRA v1 vs v2, and OpenRouter comparative benchmark JSON |
 | `GET` | `/api/v1/findings/{finding_id}/enrichment` | Persisted or live cache-only advisory enrichment with 6-state provenance |
-| `POST` | `/api/v1/reports/generate` | Bilingual (`en`/`ar`) validated report generation with RAG, CWE filter, optional LLM chain, and deterministic fallback |
+| `POST` | `/api/v1/reports/generate` | Bilingual (`en`/`ar`) validated report generation with RAG, CWE filter, optional QLoRA/OpenRouter/Groq/Vault chain, and deterministic fallback |
 | `GET` | `/api/v1/reports/export/{project_id}?format=html` | Escaped self-contained HTML export alongside `json`, `csv`, and `sarif` |
 
-See [`docs/product-status.md`](product-status.md), [`docs/qlora-serving.md`](qlora-serving.md), and [`docs/ai-explainer-benchmark.md`](ai-explainer-benchmark.md) for the complete status matrix, serving contract, and benchmark measurements.
+See [`docs/product-status.md`](product-status.md), [`docs/qlora-serving.md`](qlora-serving.md), [`docs/ai-explainer-benchmark.md`](ai-explainer-benchmark.md), [`docs/offseccyber-dataset-audit.md`](offseccyber-dataset-audit.md), [`docs/openrouter-provider.md`](openrouter-provider.md), and [`docs/ai-external-provider-benchmark.md`](ai-external-provider-benchmark.md) for the complete status matrix, serving contract, and benchmark measurements.
 
 ## Report Precedence & Graceful Degradation
 

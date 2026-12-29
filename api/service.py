@@ -1525,6 +1525,16 @@ class AILookApplicationService:
         from ai_intelligence.benchmark import run_unified_benchmark
         return run_unified_benchmark(workspace_root=self.workspace_root, allow_live_network=False)
 
+    def get_external_provider_benchmark(self) -> Dict[str, Any]:
+        """Return the OffsecCyber + QLoRA v1 vs v2 + OpenRouter benchmark if generated."""
+        bench_path = self.workspace_root / "docs" / "ai-external-provider-benchmark.json"
+        if bench_path.is_file():
+            try:
+                return json.loads(bench_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        return {"available": False, "reason": "benchmark_not_generated"}
+
     async def register_provider(self, req: RegisterProviderRequest) -> Dict[str, Any]:
         async with self._ai_lock:
             if not self._ai_connected:

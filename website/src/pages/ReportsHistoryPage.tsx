@@ -23,6 +23,7 @@ export function ReportsHistoryPage({ refreshTick }: { refreshTick: number }) {
   const [language, setLanguage] = useState<'en' | 'ar'>('en');
   const [audience, setAudience] = useState<'technical' | 'executive'>('technical');
   const [preset, setPreset] = useState<'' | AIPresetId>('');
+  const [llmProfile, setLlmProfile] = useState<string>('');
   const [generated, setGenerated] = useState<GeneratedReportResponse | null>(null);
   const [generating, setGenerating] = useState<string | null>(null);
 
@@ -173,6 +174,20 @@ export function ReportsHistoryPage({ refreshTick }: { refreshTick: number }) {
               <option value="highest_accuracy">Highest accuracy — chain + network lookup</option>
             </select>
           </label>
+          <label className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
+            Provider override
+            <select
+              value={llmProfile}
+              onChange={(e) => setLlmProfile(e.target.value)}
+              disabled={preset !== ''}
+              className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)] disabled:opacity-50"
+            >
+              <option value="">Default preset chain</option>
+              <option value="qlora-qwen25-1.5b">Local QLoRA (Qwen2.5-1.5B)</option>
+              <option value="openrouter-glm-5.3-free">OpenRouter GLM 5.3 Free (opt-in)</option>
+              <option value="groq-qwen">Groq Qwen (opt-in)</option>
+            </select>
+          </label>
           <span className="text-[var(--text-muted)]">
             A chosen preset updates the backend runtime preference; hybrid RAG + CWE citation filter run on every report, with deterministic EN/AR fallback when no LLM is ready.
           </span>
@@ -190,8 +205,8 @@ export function ReportsHistoryPage({ refreshTick }: { refreshTick: number }) {
                       project_id: pid,
                       language,
                       audience,
-                      use_llm: null,
-                      llm_profile: null,
+                      use_llm: preset ? null : llmProfile ? true : null,
+                      llm_profile: preset ? null : llmProfile || null,
                       preset: preset || null,
                     }),
                   );

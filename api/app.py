@@ -291,6 +291,10 @@ def create_app(
     async def benchmark_ai_explainer():
         return service.get_ai_explainer_benchmark()
 
+    @app.get("/api/v1/benchmarks/external-comparison")
+    async def benchmark_external_comparison():
+        return service.get_external_provider_benchmark()
+
     @app.post("/api/v1/benchmarks/run-reference")
     async def run_benchmark(req: RunBenchmarkRequest):
         return service.run_reference_benchmark(trials=req.trials)

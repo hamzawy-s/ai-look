@@ -409,7 +409,7 @@ export function AIOrchestrationPage() {
               <div className="font-semibold text-[var(--text-primary)]">Report LLM Profiles (Opt-In)</div>
               <div className="mt-1 space-y-0.5 text-[var(--text-secondary)]">
                 {stack.llm.profiles.length ? (
-                  stack.llm.profiles.slice(0, 4).map((pr) => (
+                  stack.llm.profiles.map((pr) => (
                     <div key={pr.name} className="font-mono-num text-[10.5px]">
                       {pr.name}: {pr.model}
                       {pr.api_key_present != null ? (pr.api_key_present ? ' · key stored' : ' · no key') : ''}

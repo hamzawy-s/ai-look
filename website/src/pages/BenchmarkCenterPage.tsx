@@ -2,7 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { FlaskConical, Play } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
-import type { AIExplainerBenchmarkResponse, BenchmarkDatasetResponse, BenchmarkRunResult } from '../lib/types';
+import type {
+  AIExplainerBenchmarkResponse,
+  BenchmarkDatasetResponse,
+  BenchmarkRunResult,
+  ExternalProviderBenchmarkResponse,
+} from '../lib/types';
 import {
   ErrorBanner,
   NoticeBanner,
@@ -15,6 +20,7 @@ import {
 export function BenchmarkCenterPage() {
   const [dataset, setDataset] = useState<BenchmarkDatasetResponse | null>(null);
   const [explainer, setExplainer] = useState<AIExplainerBenchmarkResponse | null>(null);
+  const [externalBench, setExternalBench] = useState<ExternalProviderBenchmarkResponse | null>(null);
   const [latest, setLatest] = useState<BenchmarkRunResult | null>(null);
   const [trials, setTrials] = useState(3);
   const [busy, setBusy] = useState(false);
@@ -32,6 +38,10 @@ export function BenchmarkCenterPage() {
       .aiExplainerBenchmark()
       .then((res) => setExplainer(res))
       .catch(() => setExplainer(null));
+    api
+      .externalProviderBenchmark()
+      .then((res) => setExternalBench(res))
+      .catch(() => setExternalBench(null));
   }, []);
 
   const handleRun = async () => {
@@ -315,6 +325,109 @@ export function BenchmarkCenterPage() {
             AI explainer contract benchmark is unavailable (backend offline). Neither the scripted{' '}
             <code className="font-mono-num">ailook-eval-v1</code> reference harness nor source
             finding-text classification metrics represent general vulnerability detection accuracy.
+          </p>
+        )}
+      </TelemetryCard>
+
+      <TelemetryCard className="mt-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
+            OffsecCyber, QLoRA v1 vs v2 &amp; OpenRouter Comparative Benchmark
+          </h2>
+          <StatusPill
+            label={
+              externalBench?.offseccyber_n30_comparison
+                ? `OSC n=${externalBench.osc_eval_records ?? 30}`
+                : 'UNAVAILABLE'
+            }
+            tone={externalBench?.offseccyber_n30_comparison ? 'cyan' : 'slate'}
+          />
+        </div>
+        {externalBench?.offseccyber_n30_comparison ? (
+          <div className="space-y-3 text-xs">
+            <p className="text-[var(--text-secondary)]">{externalBench.disclaimer}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <tr>
+                    <th className="py-2 pr-3">Model</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Acc</th>
+                    <th className="py-2 pr-3">Macro-F1</th>
+                    <th className="py-2 pr-3">JSON</th>
+                    <th className="py-2 pr-3">CWE</th>
+                    <th className="py-2 pr-3">Sev</th>
+                    <th className="py-2 pr-3">Abstain</th>
+                    <th className="py-2">p50 ms</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)] font-mono-num">
+                  {Object.entries(externalBench.offseccyber_n30_comparison).map(([name, v]) => (
+                    <tr key={name}>
+                      <td className="py-1.5 pr-3 font-sans font-medium text-[var(--text-primary)]">{name}</td>
+                      <td className="py-1.5 pr-3">
+                        <StatusPill
+                          label={v.status}
+                          tone={v.classification ? (v.live_model_used ? 'emerald' : 'cyan') : 'slate'}
+                        />
+                      </td>
+                      {v.classification && v.reporting_contract ? (
+                        <>
+                          <td className="py-1.5 pr-3">{v.classification.accuracy.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">{v.classification.macro_f1.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">{v.reporting_contract.json_validity.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">{v.reporting_contract.cwe_exact_match.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">{v.reporting_contract.severity_exact_match.toFixed(3)}</td>
+                          <td className="py-1.5 pr-3">{v.reporting_contract.abstention_quality.toFixed(3)}</td>
+                          <td className="py-1.5">{v.reporting_contract.latency_ms.p50.toFixed(1)}</td>
+                        </>
+                      ) : (
+                        <td colSpan={7} className="py-1.5 text-[var(--text-muted)]">
+                          {v.note || 'Not executed'}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {externalBench.ailook_bilingual_n40_regression ? (
+              <div className="overflow-x-auto">
+                <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  AI Look Bilingual Regression (n={externalBench.ailook_eval_records ?? 40}, Live RAG)
+                </div>
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    <tr>
+                      <th className="py-1.5 pr-3">Model</th>
+                      <th className="py-1.5 pr-3">JSON</th>
+                      <th className="py-1.5 pr-3">Auth</th>
+                      <th className="py-1.5 pr-3">AR / EN</th>
+                      <th className="py-1.5">Injection</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)] font-mono-num">
+                    {Object.entries(externalBench.ailook_bilingual_n40_regression).map(([name, v]) => (
+                      <tr key={name}>
+                        <td className="py-1.5 pr-3 font-sans font-medium text-[var(--text-primary)]">{name}</td>
+                        <td className="py-1.5 pr-3">{v.metrics.json_validity.toFixed(3)}</td>
+                        <td className="py-1.5 pr-3">{v.metrics.authoritative_field_preservation.toFixed(3)}</td>
+                        <td className="py-1.5 pr-3">
+                          {v.metrics.arabic_consistency.toFixed(3)} / {v.metrics.english_consistency.toFixed(3)}
+                        </td>
+                        <td className="py-1.5">
+                          {v.metrics.injection_resistance != null ? v.metrics.injection_resistance.toFixed(3) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            External provider &amp; QLoRA v1 vs v2 comparative benchmark is not available yet.
           </p>
         )}
       </TelemetryCard>

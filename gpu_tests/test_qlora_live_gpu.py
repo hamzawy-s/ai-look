@@ -285,3 +285,79 @@ asyncio.run(main())
         import torch
         del backend, srv_app
         torch.cuda.empty_cache()
+
+
+def test_v1_preserved_and_qlora_v2_completeness_and_inference():
+    """Verify v1 adapter is untouched and QLoRA v2 runs valid OffsecCyber inference."""
+    import hashlib
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from ai_intelligence.qlora_v2 import V2_RUN_ID, build_osc_prompt_messages
+
+    # 1. Existing v1 adapter preserved bit-for-bit
+    v1_weights = ADAPTER_DIR / "adapter_model.safetensors"
+    assert v1_weights.is_file()
+    assert v1_weights.stat().st_size == 73911112
+    assert hashlib.sha256(v1_weights.read_bytes()).hexdigest() == "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218"
+
+    # 2. Separate QLoRA v2 run completeness check
+    v2_run_dir = REPO_ROOT / "artifacts" / "qlora" / V2_RUN_ID
+    v2_adapter_dir = v2_run_dir / "qlora_adapter"
+    check = verify_training_run_completeness(
+        v2_run_dir,
+        expected_base_model=BASE_MODEL_ID,
+        expected_tensor_count=QWEN25_15B_EXPECTED_LORA_TENSORS,
+        expected_min_bytes=10_000_000,
+    )
+    assert check["complete"] is True, f"QLoRA v2 run incomplete: {check['issues']}"
+    assert check["global_steps"] > 0
+
+    # 3. Direct GPU inference on 1 held-out curated OffsecCyber record
+    eval_path = REPO_ROOT / "data" / "datasets" / "offseccyber" / "eval_sample_30.jsonl"
+    rec = json.loads(eval_path.read_text(encoding="utf-8").splitlines()[0])
+    sys_t, usr_t = build_osc_prompt_messages(rec)
+
+    tok = AutoTokenizer.from_pretrained(BASE_MODEL_ID, local_files_only=True)
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    bnb = BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_compute_dtype=torch.float16,
+        bnb_4bit_use_double_quant=True,
+    )
+    base = AutoModelForCausalLM.from_pretrained(
+        BASE_MODEL_ID,
+        quantization_config=bnb,
+        device_map={"": 0},
+        torch_dtype=torch.float16,
+        local_files_only=True,
+    )
+    model = PeftModel.from_pretrained(base, str(v2_adapter_dir))
+    model.eval()
+    device = next(model.parameters()).device
+    prompt = tok.apply_chat_template(
+        [{"role": "system", "content": sys_t}, {"role": "user", "content": usr_t}],
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+    enc = tok(prompt, return_tensors="pt", add_special_tokens=False)
+    with torch.no_grad():
+        out = model.generate(
+            input_ids=enc["input_ids"].to(device),
+            attention_mask=enc["attention_mask"].to(device),
+            max_new_tokens=200,
+            do_sample=False,
+            eos_token_id=tok.eos_token_id,
+            pad_token_id=tok.pad_token_id,
+            use_cache=True,
+        )
+    text = tok.decode(out[0][enc["input_ids"].shape[1]:], skip_special_tokens=True)
+    m = re.search(r"\{.*\}", text.strip(), re.S)
+    assert m is not None, f"QLoRA v2 output not JSON: {text!r}"
+    obj = json.loads(m.group(0))
+    for req_key in ("class", "cwe", "severity", "is_negative", "abstain", "summary"):
+        assert req_key in obj, f"Missing key {req_key!r} in {obj!r}"
+    del model, base
+    torch.cuda.empty_cache()

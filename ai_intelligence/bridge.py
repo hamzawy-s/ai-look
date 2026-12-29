@@ -20,6 +20,7 @@ from .serving import ProviderSlot, build_explainer_chain, serving_status
 ROUTABLE_PROFILES = (
     "groq-qwen",
     "groq-gpt-oss",
+    "openrouter-glm-5.3-free",
     "openrouter-free",
     "huggingface",
     "ollama-cloud",
@@ -134,6 +135,8 @@ def generate_validated_report(
     environ: Optional[Mapping[str, str]] = None,
     probe_adapter: bool = True,
     extra_slots: Optional[Sequence[ProviderSlot]] = None,
+    zero_cost_verifier: Optional[Callable[[str], Dict[str, Any]]] = None,
+    llm_transport: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Run ML (when ready) -> RAG -> authoritative lookup -> validated report."""
     active_enricher = enricher or default_enricher()
@@ -153,25 +156,68 @@ def generate_validated_report(
     elif use_llm:
         profile = resolve_profile(llm_profile, environ)
         profile_name = profile.name
-        llm = OpenAICompatibleLLM(
-            enabled=bool(profile.enabled and (profile.api_key(environ) or not profile.requires_api_key)),
-            base_url=profile.base_url,
-            model=profile.model,
-            api_key=profile.api_key(environ),
-            extra_payload=dict(profile.extra_payload),
-            provider=profile.name,
-            timeout=profile.timeout_seconds,
-        )
-        # If profile wasn't usable (e.g., missing API key or disabled), record explicit skip reason.
-        if not llm.enabled:
-            if profile.name == "qlora-qwen25-1.5b":
-                skip_reason = "adapter_absent:not_configured"
-            elif profile.requires_api_key and not profile.api_key(environ):
-                skip_reason = "api_key_missing"
+        if profile.name == "openrouter-glm-5.3-free":
+            from .openrouter import OpenRouterLLM, verify_model_zero_cost
+
+            vault_or_slot = next(
+                (
+                    s for s in (extra_slots or ())
+                    if s.usable and "openrouter" in str(getattr(s.llm, "model", "") or s.name).lower()
+                ),
+                None,
+            )
+            key = profile.api_key(environ)
+            if vault_or_slot is not None:
+                llm_chain = build_explainer_chain(environ={}, probe_adapter=False)
+                llm_chain.slots = [vault_or_slot]
+            elif not key and llm_transport is None:
+                llm_chain = build_explainer_chain(environ={}, probe_adapter=False)
+                llm_chain.slots = [ProviderSlot(profile.name, None, skip_reason="api_key_missing")]
+            elif not probe_adapter and zero_cost_verifier is None and llm_transport is None:
+                llm_chain = build_explainer_chain(environ={}, probe_adapter=False)
+                llm_chain.slots = [ProviderSlot(profile.name, None, skip_reason="offline_zero_cost_unprobed")]
             else:
-                skip_reason = "disabled"
-            llm_chain = build_explainer_chain(environ={}, probe_adapter=False)
-            llm_chain.slots = [ProviderSlot(profile.name, None, skip_reason=skip_reason)]
+                try:
+                    zc = (zero_cost_verifier or verify_model_zero_cost)(profile.model)
+                except Exception as exc:
+                    zc = {"verified_zero_cost": False, "reason": f"probe_error:{type(exc).__name__}"}
+                if not zc.get("verified_zero_cost"):
+                    llm_chain = build_explainer_chain(environ={}, probe_adapter=False)
+                    llm_chain.slots = [ProviderSlot(
+                        profile.name, None, skip_reason=f"zero_cost_rejected:{zc.get('reason')}"
+                    )]
+                else:
+                    llm = OpenRouterLLM(
+                        enabled=True,
+                        base_url=profile.base_url,
+                        model=profile.model,
+                        api_key=key,
+                        timeout=profile.timeout_seconds,
+                        zero_cost_only=True,
+                        zero_cost_verified=True,
+                        transport=llm_transport,
+                        extra_payload=dict(profile.extra_payload),
+                    )
+        else:
+            llm = OpenAICompatibleLLM(
+                enabled=bool(profile.enabled and (profile.api_key(environ) or not profile.requires_api_key)),
+                base_url=profile.base_url,
+                model=profile.model,
+                api_key=profile.api_key(environ),
+                extra_payload=dict(profile.extra_payload),
+                provider=profile.name,
+                timeout=profile.timeout_seconds,
+            )
+            # If profile wasn't usable (e.g., missing API key or disabled), record explicit skip reason.
+            if not llm.enabled:
+                if profile.name == "qlora-qwen25-1.5b":
+                    skip_reason = "adapter_absent:not_configured"
+                elif profile.requires_api_key and not profile.api_key(environ):
+                    skip_reason = "api_key_missing"
+                else:
+                    skip_reason = "disabled"
+                llm_chain = build_explainer_chain(environ={}, probe_adapter=False)
+                llm_chain.slots = [ProviderSlot(profile.name, None, skip_reason=skip_reason)]
 
     result = run_ml_rag_pipeline(
         list(findings),

@@ -128,11 +128,13 @@ def build_components(
     serving = serving_info or serving_snapshot(preset, probe=False)
     qlora = serving.get("qlora") or {}
     groq = serving.get("groq") or {}
+    openrouter = serving.get("openrouter") or {}
 
     qlora_configured = bool(qlora.get("endpoint_configured"))
     qlora_ready = bool(qlora.get("ready"))
     qlora_reason = str(qlora.get("reason") or "not_configured")
     groq_key_set = bool(groq.get("api_key_present"))
+    openrouter_ready = bool(openrouter.get("ready"))
     any_llm_ready = qlora_ready or groq_key_set or enabled_providers > 0
 
     enrich = enrichment_status or {}
@@ -295,6 +297,31 @@ def build_components(
                 "Switch preset to Balanced or Highest accuracy to opt in.",
             ],
             evidence="Groq quality on the heldout remains unmeasured without live credentials.",
+        ),
+        _component(
+            "openrouter",
+            "OpenRouter (z-ai/glm-5.3:free, external benchmark)",
+            "optional" if openrouter_ready else "unavailable",
+            False,
+            (
+                f"ready:opt_in_only({openrouter.get('credential_source')})"
+                if openrouter_ready
+                else "not_ready:api_key_missing"
+            ),
+            (
+                "Freshly rotated OPENROUTER_API_KEY detected (value never exposed). "
+                "Zero-cost ($0/$0) pinned model z-ai/glm-5.3:free with 20 RPM / 50 RPD budget; "
+                "opt-in external benchmark only (never default)."
+                if openrouter_ready
+                else "No rotated OPENROUTER_API_KEY configured in backend environment or encrypted Vault. "
+                "Optional external benchmark provider (never default); zero-cost $0/$0 check enforced before any live call."
+            ),
+            [
+                "Rotate any previously exposed key at https://openrouter.ai/keys.",
+                "Store the new key in the encrypted ModelProviderManager Vault or set OPENROUTER_API_KEY in backend env only.",
+                "Select profile 'openrouter-glm-5.3-free' explicitly; never send private findings or secrets.",
+            ],
+            evidence="Public /models catalog confirms z-ai/glm-5.3:free pricing $0 prompt / $0 completion (20 RPM / 50 RPD free-tier limits).",
         ),
         _component(
             "single_llm",

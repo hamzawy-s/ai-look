@@ -404,6 +404,40 @@ describe('AI Control Center & Presentation Components', () => {
             { status: 200 },
           );
         }
+        if (url.includes('/api/v1/benchmarks/external-comparison')) {
+          return new Response(
+            JSON.stringify({
+              benchmark_id: 'ai-look-external-and-qlora-v2-benchmark-v1',
+              osc_eval_records: 30,
+              ailook_eval_records: 40,
+              disclaimer: 'Small sample classification & contract benchmark only.',
+              offseccyber_n30_comparison: {
+                qlora_v2: {
+                  status: 'measured_live_gpu',
+                  live_model_used: true,
+                  classification: { n: 30, accuracy: 0.7, macro_f1: 0.65, weighted_f1: 0.68 },
+                  reporting_contract: {
+                    json_validity: 1.0,
+                    cwe_exact_match: 0.6,
+                    severity_exact_match: 0.5,
+                    abstention_quality: 0.9,
+                    english_quality: 1.0,
+                    latency_ms: { mean: 2100, p50: 2050, p95: 2300 },
+                    reliability: 1.0,
+                  },
+                },
+                openrouter_glm_5_3_free: {
+                  status: 'skipped_offline_or_missing_key',
+                  live_model_used: false,
+                  classification: null,
+                  reporting_contract: null,
+                  note: 'Skipped in unit test.',
+                },
+              },
+            }),
+            { status: 200 },
+          );
+        }
         return new Response(
           JSON.stringify({
             dataset_id: 'ailook-eval-v1',
@@ -425,5 +459,7 @@ describe('AI Control Center & Presentation Components', () => {
     expect(await screen.findByText('E_deterministic_plus_rag')).toBeInTheDocument();
     expect(screen.getByText('GROQ_API_KEY_not_set')).toBeInTheDocument();
     expect(screen.getByText(/Hybrid RAG winner: bm25/i)).toBeInTheDocument();
+    expect(await screen.findByText(/OffsecCyber, QLoRA v1 vs v2/i)).toBeInTheDocument();
+    expect(screen.getByText('qlora_v2')).toBeInTheDocument();
   });
 });

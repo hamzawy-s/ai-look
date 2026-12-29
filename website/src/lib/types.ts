@@ -692,3 +692,58 @@ export interface KnowledgeStatusResponse {
     index_sha256?: string;
   };
 }
+
+export interface ExternalProviderBenchmarkResponse {
+  available?: boolean;
+  reason?: string;
+  benchmark_id?: string;
+  generated_at?: string;
+  offseccyber_revision?: string;
+  osc_eval_records?: number;
+  ailook_eval_records?: number;
+  disclaimer?: string;
+  offseccyber_n30_comparison?: Record<
+    string,
+    {
+      status: string;
+      live_model_used: boolean;
+      model?: string;
+      classification: null | {
+        n: number;
+        accuracy: number;
+        macro_f1: number;
+        weighted_f1: number;
+      };
+      reporting_contract: null | {
+        json_validity: number;
+        authoritative_field_preservation?: number;
+        cwe_exact_match: number;
+        severity_exact_match: number;
+        evidence_attribution?: number;
+        citation_precision?: number;
+        citation_recall?: number;
+        citation_support?: number;
+        abstention_quality: number;
+        english_quality: number;
+        latency_ms: { mean: number; p50: number; p95: number };
+        reliability: number;
+      };
+      telemetry?: {
+        requests_attempted: number;
+        requests_succeeded: number;
+        total_usage_cost_usd: number;
+        total_prompt_tokens: number;
+        total_completion_tokens: number;
+      };
+      note?: string;
+    }
+  >;
+  ailook_bilingual_n40_regression?: Record<
+    string,
+    {
+      status: string;
+      live_model_used: boolean;
+      metrics: AIExplainerVariantMetrics;
+    }
+  >;
+}

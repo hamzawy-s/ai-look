@@ -25,6 +25,7 @@ EXPECTED_COMPONENTS = {
     "knowledge_updater",
     "qlora",
     "groq",
+    "openrouter",
     "single_llm",
     "multi_agent",
     "critic",
@@ -357,7 +358,9 @@ async def test_secret_env_and_provider_keys_never_leak_in_ai_endpoints(client, m
     groq_secret = "gsk-secret-do-not-leak-99999"
     qlora_secret = "qlora_secret_pw_77777"
     vault_secret = "sk-vault-secret-88888"
+    openrouter_secret = "sk-or-v1-secret-do-not-leak-66666"
     monkeypatch.setenv("GROQ_API_KEY", groq_secret)
+    monkeypatch.setenv("OPENROUTER_API_KEY", openrouter_secret)
     monkeypatch.setenv("AI_LOOK_QLORA_BASE_URL", f"http://user:{qlora_secret}@127.0.0.1:8001/v1")
 
     reg = await client.post(
@@ -384,6 +387,11 @@ async def test_secret_env_and_provider_keys_never_leak_in_ai_endpoints(client, m
         assert groq_secret not in resp.text
         assert qlora_secret not in resp.text
         assert vault_secret not in resp.text
+        assert openrouter_secret not in resp.text
+
+    r_ext = await client.get("/api/v1/benchmarks/external-comparison")
+    assert r_ext.status_code == 200
+    assert openrouter_secret not in r_ext.text
 
     cc = (await client.get("/api/v1/ai/control-center")).json()
     assert cc["serving"]["groq"]["api_key_present"] is True

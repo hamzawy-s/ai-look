@@ -9,6 +9,7 @@ import type {
   BenchmarkDatasetResponse,
   BenchmarkRunResult,
   CandidateItem,
+  ExternalProviderBenchmarkResponse,
   FindingEnrichmentResponse,
   FindingItem,
   GeneratedReportResponse,
@@ -253,6 +254,8 @@ export const api = {
     }),
 
   aiExplainerBenchmark: () => request<AIExplainerBenchmarkResponse>('/api/v1/benchmarks/ai-explainer'),
+  externalProviderBenchmark: () =>
+    request<ExternalProviderBenchmarkResponse>('/api/v1/benchmarks/external-comparison'),
   knowledgeStatus: () => request<KnowledgeStatusResponse>('/api/v1/ai/knowledge/status'),
   knowledgeRollback: () =>
     request<{ rolled_back: boolean; reason?: string; status?: KnowledgeStatusResponse }>(

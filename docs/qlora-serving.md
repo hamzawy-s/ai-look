@@ -42,6 +42,14 @@ The fine-tuned model is strictly an **advisory explanation layer**:
 - **Losses:** Train `2.0944 -> 0.0411` (`train_runtime: 438.99s`); Validation `eval_loss` `0.4724 (ep1) -> 0.0779 (ep2) -> 0.0442 (ep3, checkpoint-75)`
 - **Adapter Artifact:** `artifacts/qlora/run-20261229-qwen25-1.5b-r16-s42/qlora_adapter/adapter_model.safetensors` (`73,911,112` bytes, `392/392` valid `lora_A`/`lora_B` tensors, SHA-256 `a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218`) — excluded from Git.
 
+### Verified Local Training Run v2 (`run-offseccyber-qwen25-1.5b-qlora-v2`, Experimental Pilot, Gitignored)
+
+- **Training Mix:** `440` train (`240` curated OffsecCyber across `35` classes + `200` bilingual AI Look replay → `340 EN / 100 AR`; `34` leaked OffsecCyber `train` rows excluded) / `120` valid (`80` OffsecCyber + `40` AI Look replay → `100 EN / 20 AR`). Held-out test sets untouched.
+- **Adjustments:** `optim=adamw_torch, batch_size=2, grad_accum=4, max_seq_length=640, save_only_model=True, use_reentrant=False` (effective batch size unchanged at `8`; avoids Windows WDDM `paged_adamw_8bit` `optimizer.pt` save hang).
+- **Steps & Losses:** `110` steps, `2.0` epochs (`train_runtime: 942.18s`, `peak_cuda_allocated_mib: 4253.5`); train loss `1.9243 -> 0.5760` (mean `1.0113`), val loss `1.0786 (ep1) -> 0.9761 (ep2)`.
+- **Adapter Artifact:** `artifacts/qlora/run-offseccyber-qwen25-1.5b-qlora-v2/qlora_adapter/adapter_model.safetensors` (`73,911,112` bytes, `392/392` valid tensors, SHA-256 `3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395`). Existing v1 adapter (`a1c365f4…`) preserved untouched.
+- **Honest Comparison:** Bilingual replay preserved Arabic (`1.000`) and lifted RAG citation recall (`0.850 -> 0.975`), and v2 slightly edged v1 on 29-way OffsecCyber accuracy (`0.200` vs `0.133`), but v2 regressed OffsecCyber JSON validity (`0.833` vs `1.000`), evidence attribution (`0.067` vs `0.667`), and citation precision (`0.415` vs `0.952`). **v1 remains the cleaner contract-explainer baseline**; see [`docs/ai-external-provider-benchmark.md`](ai-external-provider-benchmark.md).
+
 ## 3. Serving API Contract (`AI_LOOK_QLORA_BASE_URL`)
 
 ```text

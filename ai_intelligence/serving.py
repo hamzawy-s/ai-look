@@ -470,6 +470,9 @@ def serving_status(
     readiness = adapter_readiness(cfg, environ=env, probe=probe)
     groq = resolve_profile(GROQ_PROFILE, env)
     groq_key_present = bool(groq.api_key(env)) if groq.requires_api_key else False
+    from .openrouter import openrouter_status
+
+    or_status = openrouter_status(env)
     return {
         "chain": [QLORA_PROFILE, GROQ_PROFILE, "deterministic"],
         "batch_size": cfg.batch_size,
@@ -486,6 +489,7 @@ def serving_status(
             "timeout_seconds": groq.timeout_seconds,
             "reason": "ready_opt_in" if groq_key_present else "api_key_missing",
         },
+        "openrouter": or_status,
         "deterministic_fallback": True,
         "validator": "structured_report+citation_allowlist+citation_cwe_filter",
         "latency_guidance": {

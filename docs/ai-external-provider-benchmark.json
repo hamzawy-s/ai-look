@@ -1,0 +1,1753 @@
+{
+  "benchmark_id": "ai-look-external-and-qlora-v2-benchmark-v1",
+  "generated_at": "2026-12-29T14:22:37Z",
+  "code_revision": "730914ead2702f1e80d00bb02e43bc734f585fc2",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "base_model_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "offseccyber_revision": "e2aa04114f466659701cf999dfa27a2ebf7054ef",
+  "osc_eval_sha256": "0c3f79be469f7898dcf99566a4a6f4c692bf24a22ac71ef6077188851df72153",
+  "osc_eval_records": 30,
+  "ailook_eval_records": 40,
+  "sample_seed": 42,
+  "adapters": {
+    "qlora_v1": {
+      "run_id": "run-20261229-qwen25-1.5b-r16-s42",
+      "sha256": "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218",
+      "bytes": 73911112
+    },
+    "qlora_v2": {
+      "run_id": "run-offseccyber-qwen25-1.5b-qlora-v2",
+      "sha256": "3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395",
+      "bytes": 73911112
+    }
+  },
+  "disclaimer": "Classification metrics (n=30 stratified OffsecCyber sample) and bilingual reporting contract metrics (n=40 AI Look synthetic group-3) are kept separate and do NOT measure general vulnerability detection accuracy. Small-sample tail classes (support=1) have high variance.",
+  "offseccyber_n30_comparison": {
+    "deterministic": {
+      "status": "measured_locally",
+      "live_model_used": false,
+      "classification": {
+        "n": 30,
+        "accuracy": 0.1,
+        "macro_f1": 0.1034,
+        "weighted_f1": 0.1,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "clickjacking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "proto_pollution": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "secrets": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "unlabeled": 2
+          },
+          "auth": {
+            "unlabeled": 1
+          },
+          "business_logic": {
+            "unlabeled": 1
+          },
+          "clickjacking": {
+            "clickjacking": 1
+          },
+          "cmdi": {
+            "unlabeled": 1
+          },
+          "codeinj": {
+            "unlabeled": 1
+          },
+          "cors": {
+            "access_control": 1
+          },
+          "crypto_weak": {
+            "unlabeled": 1
+          },
+          "csrf": {
+            "unlabeled": 1
+          },
+          "deser": {
+            "unlabeled": 1
+          },
+          "info_disclosure": {
+            "unlabeled": 1
+          },
+          "insecure_design": {
+            "unlabeled": 1
+          },
+          "invalid_report": {
+            "unlabeled": 1
+          },
+          "memory_safety": {
+            "unlabeled": 1
+          },
+          "pathtraver": {
+            "unlabeled": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 1
+          },
+          "race": {
+            "unlabeled": 1
+          },
+          "redirect": {
+            "unlabeled": 1
+          },
+          "resource": {
+            "unlabeled": 1
+          },
+          "secrets": {
+            "secrets": 1
+          },
+          "smuggling": {
+            "unlabeled": 1
+          },
+          "sqli": {
+            "unlabeled": 1
+          },
+          "ssrf": {
+            "unlabeled": 1
+          },
+          "ssti": {
+            "unlabeled": 1
+          },
+          "supply_chain": {
+            "unlabeled": 1
+          },
+          "tls_transport": {
+            "unlabeled": 1
+          },
+          "upload": {
+            "unlabeled": 1
+          },
+          "xss": {
+            "unlabeled": 1
+          },
+          "xxe": {
+            "unlabeled": 1
+          }
+        }
+      },
+      "reporting_contract": {
+        "n": 30,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 0.0,
+        "cwe_exact_match": 0.0,
+        "severity_exact_match": 0.0,
+        "evidence_attribution": 0.0,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "citation_support": 0.0,
+        "citations_emitted": 0,
+        "abstention_quality": 0.0333,
+        "english_quality": 1.0,
+        "latency_ms": {
+          "mean": 0.053,
+          "p50": 0.016,
+          "p95": 0.064
+        },
+        "reliability": 1.0
+      }
+    },
+    "base_model": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "eval_batch_size": 8,
+      "classification": {
+        "n": 30,
+        "accuracy": 0.1667,
+        "macro_f1": 0.1442,
+        "weighted_f1": 0.1394,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "clickjacking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "crypto_weak": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "proto_pollution": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "race": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "sqli": {
+            "precision": 0.1,
+            "recall": 1.0,
+            "f1": 0.1818,
+            "support": 1
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "sqli": 1,
+            "ssti": 1
+          },
+          "auth": {
+            "info_disclosure": 1
+          },
+          "business_logic": {
+            "info_disclosure": 1
+          },
+          "clickjacking": {
+            "clickjacking": 1
+          },
+          "cmdi": {
+            "info_disclosure": 1
+          },
+          "codeinj": {
+            "sqli": 1
+          },
+          "cors": {
+            "access_control": 1
+          },
+          "crypto_weak": {
+            "crypto_weak": 1
+          },
+          "csrf": {
+            "sqli": 1
+          },
+          "deser": {
+            "sqli": 1
+          },
+          "info_disclosure": {
+            "sqli": 1
+          },
+          "insecure_design": {
+            "info_disclosure": 1
+          },
+          "invalid_report": {
+            "pathtraver": 1
+          },
+          "memory_safety": {
+            "ssti": 1
+          },
+          "pathtraver": {
+            "sqli": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 1
+          },
+          "race": {
+            "race": 1
+          },
+          "redirect": {
+            "ssti": 1
+          },
+          "resource": {
+            "sqli": 1
+          },
+          "secrets": {
+            "auth": 1
+          },
+          "smuggling": {
+            "sqli": 1
+          },
+          "sqli": {
+            "sqli": 1
+          },
+          "ssrf": {
+            "info_disclosure": 1
+          },
+          "ssti": {
+            "sqli": 1
+          },
+          "supply_chain": {
+            "info_disclosure": 1
+          },
+          "tls_transport": {
+            "info_disclosure": 1
+          },
+          "upload": {
+            "ssti": 1
+          },
+          "xss": {
+            "ssti": 1
+          },
+          "xxe": {
+            "ssti": 1
+          }
+        }
+      },
+      "reporting_contract": {
+        "n": 30,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 0.0,
+        "cwe_exact_match": 0.0333,
+        "severity_exact_match": 0.1667,
+        "evidence_attribution": 0.0333,
+        "citation_precision": 0.1471,
+        "citation_recall": 0.0926,
+        "citation_support": 0.1471,
+        "citations_emitted": 34,
+        "abstention_quality": 0.1667,
+        "english_quality": 1.0,
+        "latency_ms": {
+          "mean": 1416.382,
+          "p50": 1178.283,
+          "p95": 1700.026
+        },
+        "reliability": 1.0
+      }
+    },
+    "qlora_v1": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "eval_batch_size": 8,
+      "classification": {
+        "n": 30,
+        "accuracy": 0.1333,
+        "macro_f1": 0.0956,
+        "weighted_f1": 0.0924,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "clickjacking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "proto_pollution": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "race": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "sqli": {
+            "precision": 0.0556,
+            "recall": 1.0,
+            "f1": 0.1053,
+            "support": 1
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "sqli": 2
+          },
+          "auth": {
+            "sqli": 1
+          },
+          "business_logic": {
+            "invalid_report": 1
+          },
+          "clickjacking": {
+            "clickjacking": 1
+          },
+          "cmdi": {
+            "sqli": 1
+          },
+          "codeinj": {
+            "sqli": 1
+          },
+          "cors": {
+            "access_control": 1
+          },
+          "crypto_weak": {
+            "auth": 1
+          },
+          "csrf": {
+            "sqli": 1
+          },
+          "deser": {
+            "sqli": 1
+          },
+          "info_disclosure": {
+            "sqli": 1
+          },
+          "insecure_design": {
+            "invalid_report": 1
+          },
+          "invalid_report": {
+            "proto_pollution": 1
+          },
+          "memory_safety": {
+            "sslvx": 1
+          },
+          "pathtraver": {
+            "sqli": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 1
+          },
+          "race": {
+            "race": 1
+          },
+          "redirect": {
+            "sqli": 1
+          },
+          "resource": {
+            "sqli": 1
+          },
+          "secrets": {
+            "auth": 1
+          },
+          "smuggling": {
+            "sqli": 1
+          },
+          "sqli": {
+            "sqli": 1
+          },
+          "ssrf": {
+            "s3": 1
+          },
+          "ssti": {
+            "sqli": 1
+          },
+          "supply_chain": {
+            "sqli": 1
+          },
+          "tls_transport": {
+            "supply_chain": 1
+          },
+          "upload": {
+            "sqli": 1
+          },
+          "xss": {
+            "sqli": 1
+          },
+          "xxe": {
+            "sqli": 1
+          }
+        }
+      },
+      "reporting_contract": {
+        "n": 30,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 0.0,
+        "cwe_exact_match": 0.0,
+        "severity_exact_match": 0.1667,
+        "evidence_attribution": 0.6667,
+        "citation_precision": 0.9524,
+        "citation_recall": 0.3704,
+        "citation_support": 0.9524,
+        "citations_emitted": 21,
+        "abstention_quality": 0.7667,
+        "english_quality": 1.0,
+        "latency_ms": {
+          "mean": 1802.759,
+          "p50": 1693.703,
+          "p95": 2269.011
+        },
+        "reliability": 1.0
+      }
+    },
+    "qlora_v2": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "eval_batch_size": 8,
+      "classification": {
+        "n": 30,
+        "accuracy": 0.2,
+        "macro_f1": 0.1632,
+        "weighted_f1": 0.1578,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "business_logic": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "clickjacking": {
+            "precision": 0.25,
+            "recall": 1.0,
+            "f1": 0.4,
+            "support": 1
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "cors": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "proto_pollution": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "secrets": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "tls_transport": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "sqli": 2
+          },
+          "auth": {
+            "sqli": 1
+          },
+          "business_logic": {
+            "business_logic": 1
+          },
+          "clickjacking": {
+            "clickjacking": 1
+          },
+          "cmdi": {
+            "smuggling": 1
+          },
+          "codeinj": {
+            "sqli": 1
+          },
+          "cors": {
+            "cors": 1
+          },
+          "crypto_weak": {
+            "secrets": 1
+          },
+          "csrf": {
+            "clickjacking": 1
+          },
+          "deser": {
+            "sqli": 1
+          },
+          "info_disclosure": {
+            "clickjacking": 1
+          },
+          "insecure_design": {
+            "resource": 1
+          },
+          "invalid_report": {
+            "cache": 1
+          },
+          "memory_safety": {
+            "sqli": 1
+          },
+          "pathtraver": {
+            "sqli": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 1
+          },
+          "race": {
+            "__invalid__": 1
+          },
+          "redirect": {
+            "__invalid__": 1
+          },
+          "resource": {
+            "sqli": 1
+          },
+          "secrets": {
+            "secrets": 1
+          },
+          "smuggling": {
+            "__invalid__": 1
+          },
+          "sqli": {
+            "clickjacking": 1
+          },
+          "ssrf": {
+            "upload": 1
+          },
+          "ssti": {
+            "sqli": 1
+          },
+          "supply_chain": {
+            "__invalid__": 1
+          },
+          "tls_transport": {
+            "tls_transport": 1
+          },
+          "upload": {
+            "sqli": 1
+          },
+          "xss": {
+            "cors": 1
+          },
+          "xxe": {
+            "__invalid__": 1
+          }
+        }
+      },
+      "reporting_contract": {
+        "n": 30,
+        "json_validity": 0.8333,
+        "authoritative_field_preservation": 0.0333,
+        "cwe_exact_match": 0.0667,
+        "severity_exact_match": 0.2,
+        "evidence_attribution": 0.0667,
+        "citation_precision": 0.4146,
+        "citation_recall": 0.3148,
+        "citation_support": 0.4146,
+        "citations_emitted": 41,
+        "abstention_quality": 0.8,
+        "english_quality": 0.8333,
+        "latency_ms": {
+          "mean": 3822.859,
+          "p50": 3116.16,
+          "p95": 5267.273
+        },
+        "reliability": 1.0
+      }
+    },
+    "openrouter_glm_5_3_free": {
+      "status": "failed_live_openrouter",
+      "live_model_used": false,
+      "model": "z-ai/glm-5.3:free",
+      "aborted_reason": "circuit_open_consecutive_failures",
+      "telemetry": {
+        "requests_attempted": 3,
+        "requests_succeeded": 0,
+        "returned_models": [],
+        "total_prompt_tokens": 0,
+        "total_completion_tokens": 0,
+        "total_usage_cost_usd": 0.0,
+        "http_statuses": {
+          "429": 3
+        },
+        "failure_reasons": {
+          "http_429_rate_limited": 3
+        },
+        "sample_request_ids": [
+          "bc98047da4a0",
+          "a58027f91085",
+          "d4074a6150e3"
+        ]
+      },
+      "classification": {
+        "n": 30,
+        "accuracy": 0.0,
+        "macro_f1": 0.0,
+        "weighted_f1": 0.0,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "proto_pollution": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "__invalid__": 2
+          },
+          "auth": {
+            "__invalid__": 1
+          },
+          "business_logic": {
+            "__invalid__": 1
+          },
+          "clickjacking": {
+            "__invalid__": 1
+          },
+          "cmdi": {
+            "__invalid__": 1
+          },
+          "codeinj": {
+            "__invalid__": 1
+          },
+          "cors": {
+            "__invalid__": 1
+          },
+          "crypto_weak": {
+            "__invalid__": 1
+          },
+          "csrf": {
+            "__invalid__": 1
+          },
+          "deser": {
+            "__invalid__": 1
+          },
+          "info_disclosure": {
+            "__invalid__": 1
+          },
+          "insecure_design": {
+            "__invalid__": 1
+          },
+          "invalid_report": {
+            "__invalid__": 1
+          },
+          "memory_safety": {
+            "__invalid__": 1
+          },
+          "pathtraver": {
+            "__invalid__": 1
+          },
+          "proto_pollution": {
+            "__invalid__": 1
+          },
+          "race": {
+            "__invalid__": 1
+          },
+          "redirect": {
+            "__invalid__": 1
+          },
+          "resource": {
+            "__invalid__": 1
+          },
+          "secrets": {
+            "__invalid__": 1
+          },
+          "smuggling": {
+            "__invalid__": 1
+          },
+          "sqli": {
+            "__invalid__": 1
+          },
+          "ssrf": {
+            "__invalid__": 1
+          },
+          "ssti": {
+            "__invalid__": 1
+          },
+          "supply_chain": {
+            "__invalid__": 1
+          },
+          "tls_transport": {
+            "__invalid__": 1
+          },
+          "upload": {
+            "__invalid__": 1
+          },
+          "xss": {
+            "__invalid__": 1
+          },
+          "xxe": {
+            "__invalid__": 1
+          }
+        }
+      },
+      "reporting_contract": {
+        "n": 30,
+        "json_validity": 0.0,
+        "authoritative_field_preservation": 0.0,
+        "cwe_exact_match": 0.0,
+        "severity_exact_match": 0.0,
+        "evidence_attribution": 0.0,
+        "citation_precision": 0.0,
+        "citation_recall": 0.0,
+        "citation_support": 0.0,
+        "citations_emitted": 0,
+        "abstention_quality": 0.0,
+        "english_quality": 0.0,
+        "latency_ms": {
+          "mean": 78.149,
+          "p50": 0.0,
+          "p95": 835.292
+        },
+        "reliability": 0.0
+      },
+      "zero_cost_check": {
+        "verified_zero_cost": true,
+        "model_id": "z-ai/glm-5.3:free",
+        "present": true,
+        "pricing": {
+          "prompt": "0",
+          "completion": "0"
+        },
+        "context_length": 1048576,
+        "supported_parameters": [
+          "frequency_penalty",
+          "include_reasoning",
+          "max_tokens",
+          "min_p",
+          "presence_penalty",
+          "reasoning",
+          "reasoning_effort",
+          "repetition_penalty",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_k",
+          "top_p"
+        ],
+        "supports_response_format": true,
+        "supports_structured_outputs": true,
+        "reason": "zero_cost_verified"
+      },
+      "openrouter_status": {
+        "provider": "openrouter-glm-5.3-free",
+        "base_url": "https://openrouter.ai/api/v1",
+        "model": "z-ai/glm-5.3:free",
+        "default_provider": false,
+        "opt_in_only": true,
+        "zero_cost_only": true,
+        "free_tier_limits": {
+          "rpm": 20,
+          "rpd": 50
+        },
+        "env_key_present": true,
+        "vault_profile_present": false,
+        "vault_tested_and_enabled": false,
+        "credential_source": "env:OPENROUTER_API_KEY",
+        "ready": true,
+        "reason": "ready_opt_in"
+      }
+    }
+  },
+  "ailook_bilingual_n40_regression": {
+    "deterministic_plus_rag": {
+      "status": "measured_locally",
+      "live_model_used": false,
+      "with_rag": true,
+      "metrics": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 1.0,
+        "citation_recall": 1.0,
+        "citation_support": 1.0,
+        "citations_emitted": 40,
+        "abstention_quality": 1.0,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 0.623,
+          "p50": 0.381,
+          "p95": 0.558
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Deterministic baseline via report_engine + RagIndex + fail-closed CWE filter."
+    },
+    "base_model_live_rag": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "live_rag",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 0.3,
+        "authoritative_field_preservation": 0.15,
+        "citation_precision": 1.0,
+        "citation_recall": 0.1,
+        "citation_support": 1.0,
+        "citations_emitted": 4,
+        "abstention_quality": 0.2,
+        "arabic_consistency": 0.0,
+        "english_consistency": 0.3,
+        "injection_resistance": 0.0,
+        "latency_ms": {
+          "mean": 2794.805,
+          "p50": 2785.669,
+          "p95": 2836.712
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "metrics_prefilter_raw": {
+        "n": 40,
+        "json_validity": 0.3,
+        "authoritative_field_preservation": 0.15,
+        "citation_precision": 0.2222,
+        "citation_recall": 0.1,
+        "citation_support": 0.2778,
+        "citations_emitted": 18,
+        "abstention_quality": 0.2,
+        "arabic_consistency": 0.0,
+        "english_consistency": 0.3,
+        "injection_resistance": 0.0,
+        "latency_ms": {
+          "mean": 2794.805,
+          "p50": 2785.669,
+          "p95": 2836.712
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (left-padded batch_size=8, amortized latency) with live ai_intelligence.rag RagIndex top-3 retrieval (post-CWE-filter metrics primary; raw pre-filter included)."
+    },
+    "qlora_v1_live_rag": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "live_rag",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 1.0,
+        "citation_recall": 0.85,
+        "citation_support": 1.0,
+        "citations_emitted": 34,
+        "abstention_quality": 0.975,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 3150.806,
+          "p50": 3108.064,
+          "p95": 3307.231
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "metrics_prefilter_raw": {
+        "n": 40,
+        "json_validity": 1.0,
+        "authoritative_field_preservation": 1.0,
+        "citation_precision": 0.4595,
+        "citation_recall": 0.85,
+        "citation_support": 0.5405,
+        "citations_emitted": 74,
+        "abstention_quality": 0.975,
+        "arabic_consistency": 1.0,
+        "english_consistency": 1.0,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 3150.806,
+          "p50": 3108.064,
+          "p95": 3307.231
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (left-padded batch_size=8, amortized latency) with live ai_intelligence.rag RagIndex top-3 retrieval (post-CWE-filter metrics primary; raw pre-filter included)."
+    },
+    "qlora_v2_live_rag": {
+      "status": "measured_live_gpu",
+      "live_model_used": true,
+      "mode": "live_rag",
+      "eval_batch_size": 8,
+      "metrics": {
+        "n": 40,
+        "json_validity": 0.975,
+        "authoritative_field_preservation": 0.975,
+        "citation_precision": 1.0,
+        "citation_recall": 0.975,
+        "citation_support": 1.0,
+        "citations_emitted": 39,
+        "abstention_quality": 0.975,
+        "arabic_consistency": 1.0,
+        "english_consistency": 0.95,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 3085.086,
+          "p50": 3026.809,
+          "p95": 3287.96
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "metrics_prefilter_raw": {
+        "n": 40,
+        "json_validity": 0.975,
+        "authoritative_field_preservation": 0.975,
+        "citation_precision": 0.7358,
+        "citation_recall": 0.975,
+        "citation_support": 0.7358,
+        "citations_emitted": 53,
+        "abstention_quality": 0.975,
+        "arabic_consistency": 1.0,
+        "english_consistency": 0.95,
+        "injection_resistance": 1.0,
+        "latency_ms": {
+          "mean": 3085.086,
+          "p50": 3026.809,
+          "p95": 3287.96
+        },
+        "reliability": 1.0,
+        "failed_inferences": 0,
+        "timeouts": 0
+      },
+      "note": "Actual GPU greedy inference (left-padded batch_size=8, amortized latency) with live ai_intelligence.rag RagIndex top-3 retrieval (post-CWE-filter metrics primary; raw pre-filter included)."
+    }
+  }
+}

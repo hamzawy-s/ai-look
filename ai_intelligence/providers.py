@@ -22,6 +22,7 @@ class LLMProviderProfile:
     enabled: bool = True
     timeout_seconds: float = 60.0
     extra_payload: Dict[str, Any] = field(default_factory=dict)
+    zero_cost_only: bool = False
     purpose: str = ""
     notes: str = ""
 
@@ -46,6 +47,7 @@ class LLMProviderProfile:
             "api_key_env": self.api_key_env,
             "api_key_present": bool(self.api_key(environ)) if self.requires_api_key else None,
             "timeout_seconds": self.timeout_seconds,
+            "zero_cost_only": self.zero_cost_only,
             "purpose": self.purpose,
             "notes": self.notes,
         }
@@ -88,14 +90,25 @@ PROFILES: Dict[str, LLMProviderProfile] = {
         purpose="Alternative reasoning/structured-output profile on Groq.",
         notes="Validate Arabic quality before selecting as default.",
     ),
+    "openrouter-glm-5.3-free": LLMProviderProfile(
+        name="openrouter-glm-5.3-free",
+        base_url="https://openrouter.ai/api/v1",
+        model="z-ai/glm-5.3:free",
+        api_key_env="OPENROUTER_API_KEY",
+        timeout_seconds=90.0,
+        zero_cost_only=True,
+        purpose="Optional pinned zero-cost external benchmark model via OpenRouter.",
+        notes="Requires a freshly rotated OPENROUTER_API_KEY (Vault or env). Enforces $0 pricing, 20 RPM / 50 RPD budget, zero retries on 401/429. Not default.",
+    ),
     "openrouter-free": LLMProviderProfile(
         name="openrouter-free",
         base_url="https://openrouter.ai/api/v1",
         model="openrouter/free",
         api_key_env="OPENROUTER_API_KEY",
         timeout_seconds=90.0,
+        zero_cost_only=True,
         purpose="Optional free-router fallback; model selection varies by request.",
-        notes="Free variants are rate-limited and not a production guarantee.",
+        notes="Free variants are rate-limited and not suitable for reproducible primary benchmarks.",
     ),
     "huggingface": LLMProviderProfile(
         name="huggingface",
