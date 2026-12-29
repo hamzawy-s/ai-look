@@ -480,6 +480,30 @@ def serving_status(
             **readiness,
             "endpoint_configured": bool(cfg.base_url),
         },
+        "qlora_roles": {
+            "explainer_v1": {
+                "run_id": "run-20261229-qwen25-1.5b-r16-s42",
+                "role": "bilingual_report_explainer",
+                "language_scope": "en+ar",
+                "status": "baseline_preserved",
+                "default_enabled": False,
+            },
+            "pilot_v2": {
+                "run_id": "run-offseccyber-qwen25-1.5b-qlora-v2",
+                "role": "experimental_mixed_pilot",
+                "language_scope": "en+ar_replay",
+                "status": "experimental",
+                "default_enabled": False,
+            },
+            "classifier_offseccyber": {
+                "run_id": "run-offseccyber-full-classifier-qwen25",
+                "role": "advisory_classification",
+                "language_scope": "en_only",
+                "status": "optional_stage1_ablation",
+                "authoritative_decision": False,
+                "default_enabled": False,
+            },
+        },
         "groq": {
             "provider": GROQ_PROFILE,
             "model": groq.model,

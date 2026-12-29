@@ -270,13 +270,29 @@ def build_components(
             bool(use_llm and qlora_ready),
             "ready" if qlora_ready else f"not_ready:{qlora_reason}",
             "Reproducible QLoRA pipeline integrated (ai_intelligence/qlora_pipeline.py). "
-            "Adapter weights are excluded from Git and require an OpenAI-compatible serving endpoint.",
+            "QLoRA v1 remains the bilingual EN/AR report-explainer baseline; adapter weights are excluded from Git "
+            "and require an OpenAI-compatible serving endpoint.",
             [
                 "Install optional requirements-qlora.txt on a CUDA host with Qwen/Qwen2.5-1.5B-Instruct.",
                 "Serve the verified adapter behind an OpenAI-compatible API (e.g., vLLM --enable-lora).",
                 "Set AI_LOOK_QLORA_BASE_URL (without embedded credentials) in the backend environment.",
             ],
             evidence="Local RTX 3060 GPU n=40 contract metrics (NOT detection) in docs/ai-explainer-benchmark.md. Historical source private heldout n=124: QLoRA+RAG auth 0.976, batch=8 p50 3.90s/item.",
+        ),
+        _component(
+            "qlora_classifier",
+            "QLoRA Security Classifier (OffsecCyber, advisory)",
+            "experimental",
+            False,
+            "not_ready:stage1_ablation_offline_only",
+            "Separate English-focused advisory classification adapter trained via Stage-1 weak-label ablation "
+            "on leakage-free PentesterFlow/OffsecCyber splits (verified+weak selected on valid_verified loss: "
+            "0.0138 vs 0.0163). Disabled by default; never replaces QLoRA v1 bilingual reporting or Core verification.",
+            [
+                "Review docs/offseccyber-classifier-dataset-audit.md and docs/qlora-classifier-evaluation.md.",
+                "Complete full-dataset staged training on a higher-VRAM GPU before any production opt-in.",
+            ],
+            evidence="Stage-1 stratified ablation (NOT full 23k/38k dataset; NOT general vulnerability detection accuracy).",
         ),
         _component(
             "groq",

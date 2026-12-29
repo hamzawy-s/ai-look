@@ -1,0 +1,4534 @@
+{
+  "evaluation_set": "offseccyber_test_gold_eval_sample",
+  "sample_count": 150,
+  "template_heldout_count": 150,
+  "note": "Metrics measure advisory classification on curated OffsecCyber text records — NOT general vulnerability detection accuracy.",
+  "models": {
+    "deterministic_baseline": {
+      "all_gold_eval": {
+        "n": 150,
+        "accuracy": 0.8267,
+        "macro_f1": 0.7041,
+        "weighted_f1": 0.8344,
+        "json_validity_rate": 1.0,
+        "reliability_rate": 1.0,
+        "ece_10bin": 0.2367,
+        "abstention_rate": 0.0667,
+        "abstention_count": 10,
+        "negative_rejection_rate": 0.75,
+        "latency_mean_ms": 0.01,
+        "latency_p50_ms": 0.01,
+        "latency_p95_ms": 0.02,
+        "per_class": {
+          "access_control": {
+            "precision": 0.9524,
+            "recall": 0.8696,
+            "f1": 0.9091,
+            "support": 23,
+            "tp": 20,
+            "fp": 1,
+            "fn": 3
+          },
+          "auth": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 11,
+            "tp": 11,
+            "fp": 0,
+            "fn": 0
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "cmdi": {
+            "precision": 1.0,
+            "recall": 0.5714,
+            "f1": 0.7273,
+            "support": 14,
+            "tp": 8,
+            "fp": 0,
+            "fn": 6
+          },
+          "codeinj": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1,
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          },
+          "cors": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "crypto_weak": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "csrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "deser": {
+            "precision": 0.6,
+            "recall": 1.0,
+            "f1": 0.75,
+            "support": 3,
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          },
+          "info_disclosure": {
+            "precision": 0.95,
+            "recall": 1.0,
+            "f1": 0.9744,
+            "support": 19,
+            "tp": 19,
+            "fp": 1,
+            "fn": 0
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 1,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "pathtraver": {
+            "precision": 0.7273,
+            "recall": 0.7273,
+            "f1": 0.7273,
+            "support": 11,
+            "tp": 8,
+            "fp": 3,
+            "fn": 3
+          },
+          "proto_pollution": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 2,
+            "fp": 2,
+            "fn": 0
+          },
+          "race": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "redirect": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "resource": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 2,
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 1.0,
+            "recall": 0.6667,
+            "f1": 0.8,
+            "support": 3,
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "sqli": {
+            "precision": 0.8889,
+            "recall": 1.0,
+            "f1": 0.9412,
+            "support": 8,
+            "tp": 8,
+            "fp": 1,
+            "fn": 0
+          },
+          "ssrf": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5,
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "ssti": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "xss": {
+            "precision": 0.9,
+            "recall": 0.9,
+            "f1": 0.9,
+            "support": 20,
+            "tp": 18,
+            "fp": 2,
+            "fn": 2
+          },
+          "xxe": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "access_control": 20,
+            "info_disclosure": 1,
+            "abstain": 2
+          },
+          "auth": {
+            "auth": 11
+          },
+          "business_logic": {
+            "graphql": 1
+          },
+          "clickjacking": {
+            "clickjacking": 2
+          },
+          "cmdi": {
+            "pathtraver": 2,
+            "proto_pollution": 1,
+            "cmdi": 8,
+            "deser": 2,
+            "abstain": 1
+          },
+          "codeinj": {
+            "codeinj": 1
+          },
+          "cors": {
+            "cors": 1
+          },
+          "crypto_weak": {
+            "crypto_weak": 1
+          },
+          "csrf": {
+            "csrf": 4,
+            "pathtraver": 1
+          },
+          "deser": {
+            "deser": 3
+          },
+          "info_disclosure": {
+            "info_disclosure": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 3,
+            "resource": 1
+          },
+          "memory_safety": {
+            "memory_safety": 1
+          },
+          "pathtraver": {
+            "access_control": 1,
+            "pathtraver": 8,
+            "codeinj": 1,
+            "xss": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 2
+          },
+          "race": {
+            "race": 1
+          },
+          "redirect": {
+            "redirect": 2
+          },
+          "resource": {
+            "resource": 2
+          },
+          "secrets": {
+            "xss": 1
+          },
+          "smuggling": {
+            "abstain": 1,
+            "smuggling": 2
+          },
+          "sqli": {
+            "sqli": 8
+          },
+          "ssrf": {
+            "ssrf": 5
+          },
+          "ssti": {
+            "abstain": 1,
+            "ssti": 1
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "invalid_report": 1
+          },
+          "upload": {
+            "upload": 2
+          },
+          "xss": {
+            "xss": 18,
+            "sqli": 1,
+            "proto_pollution": 1
+          },
+          "xxe": {
+            "xxe": 2
+          }
+        }
+      },
+      "template_heldout_subset": {
+        "n": 150,
+        "accuracy": 0.8267,
+        "macro_f1": 0.7041,
+        "weighted_f1": 0.8344,
+        "json_validity_rate": 1.0,
+        "reliability_rate": 1.0,
+        "ece_10bin": 0.2367,
+        "abstention_rate": 0.0667,
+        "abstention_count": 10,
+        "negative_rejection_rate": 0.75,
+        "latency_mean_ms": 0.01,
+        "latency_p50_ms": 0.01,
+        "latency_p95_ms": 0.02,
+        "per_class": {
+          "access_control": {
+            "precision": 0.9524,
+            "recall": 0.8696,
+            "f1": 0.9091,
+            "support": 23,
+            "tp": 20,
+            "fp": 1,
+            "fn": 3
+          },
+          "auth": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 11,
+            "tp": 11,
+            "fp": 0,
+            "fn": 0
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "cmdi": {
+            "precision": 1.0,
+            "recall": 0.5714,
+            "f1": 0.7273,
+            "support": 14,
+            "tp": 8,
+            "fp": 0,
+            "fn": 6
+          },
+          "codeinj": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1,
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          },
+          "cors": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "crypto_weak": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "csrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "deser": {
+            "precision": 0.6,
+            "recall": 1.0,
+            "f1": 0.75,
+            "support": 3,
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          },
+          "info_disclosure": {
+            "precision": 0.95,
+            "recall": 1.0,
+            "f1": 0.9744,
+            "support": 19,
+            "tp": 19,
+            "fp": 1,
+            "fn": 0
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 1,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "pathtraver": {
+            "precision": 0.7273,
+            "recall": 0.7273,
+            "f1": 0.7273,
+            "support": 11,
+            "tp": 8,
+            "fp": 3,
+            "fn": 3
+          },
+          "proto_pollution": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 2,
+            "fp": 2,
+            "fn": 0
+          },
+          "race": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "redirect": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "resource": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 2,
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 1.0,
+            "recall": 0.6667,
+            "f1": 0.8,
+            "support": 3,
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "sqli": {
+            "precision": 0.8889,
+            "recall": 1.0,
+            "f1": 0.9412,
+            "support": 8,
+            "tp": 8,
+            "fp": 1,
+            "fn": 0
+          },
+          "ssrf": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5,
+            "tp": 5,
+            "fp": 0,
+            "fn": 0
+          },
+          "ssti": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "xss": {
+            "precision": 0.9,
+            "recall": 0.9,
+            "f1": 0.9,
+            "support": 20,
+            "tp": 18,
+            "fp": 2,
+            "fn": 2
+          },
+          "xxe": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "access_control": 20,
+            "info_disclosure": 1,
+            "abstain": 2
+          },
+          "auth": {
+            "auth": 11
+          },
+          "business_logic": {
+            "graphql": 1
+          },
+          "clickjacking": {
+            "clickjacking": 2
+          },
+          "cmdi": {
+            "pathtraver": 2,
+            "proto_pollution": 1,
+            "cmdi": 8,
+            "deser": 2,
+            "abstain": 1
+          },
+          "codeinj": {
+            "codeinj": 1
+          },
+          "cors": {
+            "cors": 1
+          },
+          "crypto_weak": {
+            "crypto_weak": 1
+          },
+          "csrf": {
+            "csrf": 4,
+            "pathtraver": 1
+          },
+          "deser": {
+            "deser": 3
+          },
+          "info_disclosure": {
+            "info_disclosure": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 3,
+            "resource": 1
+          },
+          "memory_safety": {
+            "memory_safety": 1
+          },
+          "pathtraver": {
+            "access_control": 1,
+            "pathtraver": 8,
+            "codeinj": 1,
+            "xss": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 2
+          },
+          "race": {
+            "race": 1
+          },
+          "redirect": {
+            "redirect": 2
+          },
+          "resource": {
+            "resource": 2
+          },
+          "secrets": {
+            "xss": 1
+          },
+          "smuggling": {
+            "abstain": 1,
+            "smuggling": 2
+          },
+          "sqli": {
+            "sqli": 8
+          },
+          "ssrf": {
+            "ssrf": 5
+          },
+          "ssti": {
+            "abstain": 1,
+            "ssti": 1
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "invalid_report": 1
+          },
+          "upload": {
+            "upload": 2
+          },
+          "xss": {
+            "xss": 18,
+            "sqli": 1,
+            "proto_pollution": 1
+          },
+          "xxe": {
+            "xxe": 2
+          }
+        }
+      }
+    },
+    "base_qwen25_1.5b": {
+      "all_gold_eval": {
+        "n": 150,
+        "accuracy": 0.0,
+        "macro_f1": 0.0,
+        "weighted_f1": 0.0,
+        "json_validity_rate": 0.0,
+        "reliability_rate": 0.0,
+        "ece_10bin": 0.0,
+        "abstention_rate": 1.0,
+        "abstention_count": 150,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 1429.42,
+        "latency_p50_ms": 1399.28,
+        "latency_p95_ms": 1604.38,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 23,
+            "tp": 0,
+            "fp": 0,
+            "fn": 23
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 14,
+            "tp": 0,
+            "fp": 0,
+            "fn": 14
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 19,
+            "tp": 0,
+            "fp": 0,
+            "fn": 19
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "proto_pollution": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 8,
+            "tp": 0,
+            "fp": 0,
+            "fn": 8
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20,
+            "tp": 0,
+            "fp": 0,
+            "fn": 20
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "abstain": 23
+          },
+          "auth": {
+            "abstain": 11
+          },
+          "business_logic": {
+            "abstain": 1
+          },
+          "clickjacking": {
+            "abstain": 2
+          },
+          "cmdi": {
+            "abstain": 14
+          },
+          "codeinj": {
+            "abstain": 1
+          },
+          "cors": {
+            "abstain": 1
+          },
+          "crypto_weak": {
+            "abstain": 1
+          },
+          "csrf": {
+            "abstain": 5
+          },
+          "deser": {
+            "abstain": 3
+          },
+          "info_disclosure": {
+            "abstain": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 4
+          },
+          "memory_safety": {
+            "abstain": 1
+          },
+          "pathtraver": {
+            "abstain": 11
+          },
+          "proto_pollution": {
+            "abstain": 2
+          },
+          "race": {
+            "abstain": 1
+          },
+          "redirect": {
+            "abstain": 2
+          },
+          "resource": {
+            "abstain": 2
+          },
+          "secrets": {
+            "abstain": 1
+          },
+          "smuggling": {
+            "abstain": 3
+          },
+          "sqli": {
+            "abstain": 8
+          },
+          "ssrf": {
+            "abstain": 5
+          },
+          "ssti": {
+            "abstain": 2
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "abstain": 1
+          },
+          "upload": {
+            "abstain": 2
+          },
+          "xss": {
+            "abstain": 20
+          },
+          "xxe": {
+            "abstain": 2
+          }
+        }
+      },
+      "template_heldout_subset": {
+        "n": 150,
+        "accuracy": 0.0,
+        "macro_f1": 0.0,
+        "weighted_f1": 0.0,
+        "json_validity_rate": 0.0,
+        "reliability_rate": 0.0,
+        "ece_10bin": 0.0,
+        "abstention_rate": 1.0,
+        "abstention_count": 150,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 1429.42,
+        "latency_p50_ms": 1399.28,
+        "latency_p95_ms": 1604.38,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 23,
+            "tp": 0,
+            "fp": 0,
+            "fn": 23
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 14,
+            "tp": 0,
+            "fp": 0,
+            "fn": 14
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 19,
+            "tp": 0,
+            "fp": 0,
+            "fn": 19
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "proto_pollution": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 8,
+            "tp": 0,
+            "fp": 0,
+            "fn": 8
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20,
+            "tp": 0,
+            "fp": 0,
+            "fn": 20
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "abstain": 23
+          },
+          "auth": {
+            "abstain": 11
+          },
+          "business_logic": {
+            "abstain": 1
+          },
+          "clickjacking": {
+            "abstain": 2
+          },
+          "cmdi": {
+            "abstain": 14
+          },
+          "codeinj": {
+            "abstain": 1
+          },
+          "cors": {
+            "abstain": 1
+          },
+          "crypto_weak": {
+            "abstain": 1
+          },
+          "csrf": {
+            "abstain": 5
+          },
+          "deser": {
+            "abstain": 3
+          },
+          "info_disclosure": {
+            "abstain": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 4
+          },
+          "memory_safety": {
+            "abstain": 1
+          },
+          "pathtraver": {
+            "abstain": 11
+          },
+          "proto_pollution": {
+            "abstain": 2
+          },
+          "race": {
+            "abstain": 1
+          },
+          "redirect": {
+            "abstain": 2
+          },
+          "resource": {
+            "abstain": 2
+          },
+          "secrets": {
+            "abstain": 1
+          },
+          "smuggling": {
+            "abstain": 3
+          },
+          "sqli": {
+            "abstain": 8
+          },
+          "ssrf": {
+            "abstain": 5
+          },
+          "ssti": {
+            "abstain": 2
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "abstain": 1
+          },
+          "upload": {
+            "abstain": 2
+          },
+          "xss": {
+            "abstain": 20
+          },
+          "xxe": {
+            "abstain": 2
+          }
+        }
+      }
+    },
+    "qlora_v1_explainer": {
+      "all_gold_eval": {
+        "n": 150,
+        "accuracy": 0.0067,
+        "macro_f1": 0.0115,
+        "weighted_f1": 0.0111,
+        "json_validity_rate": 0.0067,
+        "reliability_rate": 0.0067,
+        "ece_10bin": 0.0033,
+        "abstention_rate": 0.9933,
+        "abstention_count": 149,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 2168.73,
+        "latency_p50_ms": 2193.19,
+        "latency_p95_ms": 2270.94,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 23,
+            "tp": 0,
+            "fp": 0,
+            "fn": 23
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 14,
+            "tp": 0,
+            "fp": 0,
+            "fn": 14
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 19,
+            "tp": 0,
+            "fp": 0,
+            "fn": 19
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "proto_pollution": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 8,
+            "tp": 0,
+            "fp": 0,
+            "fn": 8
+          },
+          "ssrf": {
+            "precision": 1.0,
+            "recall": 0.2,
+            "f1": 0.3333,
+            "support": 5,
+            "tp": 1,
+            "fp": 0,
+            "fn": 4
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20,
+            "tp": 0,
+            "fp": 0,
+            "fn": 20
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "abstain": 23
+          },
+          "auth": {
+            "abstain": 11
+          },
+          "business_logic": {
+            "abstain": 1
+          },
+          "clickjacking": {
+            "abstain": 2
+          },
+          "cmdi": {
+            "abstain": 14
+          },
+          "codeinj": {
+            "abstain": 1
+          },
+          "cors": {
+            "abstain": 1
+          },
+          "crypto_weak": {
+            "abstain": 1
+          },
+          "csrf": {
+            "abstain": 5
+          },
+          "deser": {
+            "abstain": 3
+          },
+          "info_disclosure": {
+            "abstain": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 4
+          },
+          "memory_safety": {
+            "abstain": 1
+          },
+          "pathtraver": {
+            "abstain": 11
+          },
+          "proto_pollution": {
+            "abstain": 2
+          },
+          "race": {
+            "abstain": 1
+          },
+          "redirect": {
+            "abstain": 2
+          },
+          "resource": {
+            "abstain": 2
+          },
+          "secrets": {
+            "abstain": 1
+          },
+          "smuggling": {
+            "abstain": 3
+          },
+          "sqli": {
+            "abstain": 8
+          },
+          "ssrf": {
+            "abstain": 4,
+            "ssrf": 1
+          },
+          "ssti": {
+            "abstain": 2
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "abstain": 1
+          },
+          "upload": {
+            "abstain": 2
+          },
+          "xss": {
+            "abstain": 20
+          },
+          "xxe": {
+            "abstain": 2
+          }
+        }
+      },
+      "template_heldout_subset": {
+        "n": 150,
+        "accuracy": 0.0067,
+        "macro_f1": 0.0115,
+        "weighted_f1": 0.0111,
+        "json_validity_rate": 0.0067,
+        "reliability_rate": 0.0067,
+        "ece_10bin": 0.0033,
+        "abstention_rate": 0.9933,
+        "abstention_count": 149,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 2168.73,
+        "latency_p50_ms": 2193.19,
+        "latency_p95_ms": 2270.94,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 23,
+            "tp": 0,
+            "fp": 0,
+            "fn": 23
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 14,
+            "tp": 0,
+            "fp": 0,
+            "fn": 14
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 19,
+            "tp": 0,
+            "fp": 0,
+            "fn": 19
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "proto_pollution": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 8,
+            "tp": 0,
+            "fp": 0,
+            "fn": 8
+          },
+          "ssrf": {
+            "precision": 1.0,
+            "recall": 0.2,
+            "f1": 0.3333,
+            "support": 5,
+            "tp": 1,
+            "fp": 0,
+            "fn": 4
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20,
+            "tp": 0,
+            "fp": 0,
+            "fn": 20
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "abstain": 23
+          },
+          "auth": {
+            "abstain": 11
+          },
+          "business_logic": {
+            "abstain": 1
+          },
+          "clickjacking": {
+            "abstain": 2
+          },
+          "cmdi": {
+            "abstain": 14
+          },
+          "codeinj": {
+            "abstain": 1
+          },
+          "cors": {
+            "abstain": 1
+          },
+          "crypto_weak": {
+            "abstain": 1
+          },
+          "csrf": {
+            "abstain": 5
+          },
+          "deser": {
+            "abstain": 3
+          },
+          "info_disclosure": {
+            "abstain": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 4
+          },
+          "memory_safety": {
+            "abstain": 1
+          },
+          "pathtraver": {
+            "abstain": 11
+          },
+          "proto_pollution": {
+            "abstain": 2
+          },
+          "race": {
+            "abstain": 1
+          },
+          "redirect": {
+            "abstain": 2
+          },
+          "resource": {
+            "abstain": 2
+          },
+          "secrets": {
+            "abstain": 1
+          },
+          "smuggling": {
+            "abstain": 3
+          },
+          "sqli": {
+            "abstain": 8
+          },
+          "ssrf": {
+            "abstain": 4,
+            "ssrf": 1
+          },
+          "ssti": {
+            "abstain": 2
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "abstain": 1
+          },
+          "upload": {
+            "abstain": 2
+          },
+          "xss": {
+            "abstain": 20
+          },
+          "xxe": {
+            "abstain": 2
+          }
+        }
+      },
+      "adapter_sha256": "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218",
+      "adapter_bytes": 73911112
+    },
+    "qlora_v2_pilot": {
+      "all_gold_eval": {
+        "n": 150,
+        "accuracy": 0.0,
+        "macro_f1": 0.0,
+        "weighted_f1": 0.0,
+        "json_validity_rate": 0.0,
+        "reliability_rate": 0.0,
+        "ece_10bin": 0.0,
+        "abstention_rate": 1.0,
+        "abstention_count": 150,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 2252.13,
+        "latency_p50_ms": 2215.23,
+        "latency_p95_ms": 2346.68,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 23,
+            "tp": 0,
+            "fp": 0,
+            "fn": 23
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 14,
+            "tp": 0,
+            "fp": 0,
+            "fn": 14
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 19,
+            "tp": 0,
+            "fp": 0,
+            "fn": 19
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "proto_pollution": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 8,
+            "tp": 0,
+            "fp": 0,
+            "fn": 8
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20,
+            "tp": 0,
+            "fp": 0,
+            "fn": 20
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "abstain": 23
+          },
+          "auth": {
+            "abstain": 11
+          },
+          "business_logic": {
+            "abstain": 1
+          },
+          "clickjacking": {
+            "abstain": 2
+          },
+          "cmdi": {
+            "abstain": 14
+          },
+          "codeinj": {
+            "abstain": 1
+          },
+          "cors": {
+            "abstain": 1
+          },
+          "crypto_weak": {
+            "abstain": 1
+          },
+          "csrf": {
+            "abstain": 5
+          },
+          "deser": {
+            "abstain": 3
+          },
+          "info_disclosure": {
+            "abstain": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 4
+          },
+          "memory_safety": {
+            "abstain": 1
+          },
+          "pathtraver": {
+            "abstain": 11
+          },
+          "proto_pollution": {
+            "abstain": 2
+          },
+          "race": {
+            "abstain": 1
+          },
+          "redirect": {
+            "abstain": 2
+          },
+          "resource": {
+            "abstain": 2
+          },
+          "secrets": {
+            "abstain": 1
+          },
+          "smuggling": {
+            "abstain": 3
+          },
+          "sqli": {
+            "abstain": 8
+          },
+          "ssrf": {
+            "abstain": 5
+          },
+          "ssti": {
+            "abstain": 2
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "abstain": 1
+          },
+          "upload": {
+            "abstain": 2
+          },
+          "xss": {
+            "abstain": 20
+          },
+          "xxe": {
+            "abstain": 2
+          }
+        }
+      },
+      "template_heldout_subset": {
+        "n": 150,
+        "accuracy": 0.0,
+        "macro_f1": 0.0,
+        "weighted_f1": 0.0,
+        "json_validity_rate": 0.0,
+        "reliability_rate": 0.0,
+        "ece_10bin": 0.0,
+        "abstention_rate": 1.0,
+        "abstention_count": 150,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 2252.13,
+        "latency_p50_ms": 2215.23,
+        "latency_p95_ms": 2346.68,
+        "per_class": {
+          "access_control": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 23,
+            "tp": 0,
+            "fp": 0,
+            "fn": 23
+          },
+          "auth": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 14,
+            "tp": 0,
+            "fp": 0,
+            "fn": 14
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "deser": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "info_disclosure": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 19,
+            "tp": 0,
+            "fp": 0,
+            "fn": 19
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 11,
+            "tp": 0,
+            "fp": 0,
+            "fn": 11
+          },
+          "proto_pollution": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "resource": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3,
+            "tp": 0,
+            "fp": 0,
+            "fn": 3
+          },
+          "sqli": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 8,
+            "tp": 0,
+            "fp": 0,
+            "fn": 8
+          },
+          "ssrf": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 5
+          },
+          "ssti": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "xss": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20,
+            "tp": 0,
+            "fp": 0,
+            "fn": 20
+          },
+          "xxe": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "abstain": 23
+          },
+          "auth": {
+            "abstain": 11
+          },
+          "business_logic": {
+            "abstain": 1
+          },
+          "clickjacking": {
+            "abstain": 2
+          },
+          "cmdi": {
+            "abstain": 14
+          },
+          "codeinj": {
+            "abstain": 1
+          },
+          "cors": {
+            "abstain": 1
+          },
+          "crypto_weak": {
+            "abstain": 1
+          },
+          "csrf": {
+            "abstain": 5
+          },
+          "deser": {
+            "abstain": 3
+          },
+          "info_disclosure": {
+            "abstain": 19
+          },
+          "insecure_design": {
+            "abstain": 1
+          },
+          "invalid_report": {
+            "abstain": 4
+          },
+          "memory_safety": {
+            "abstain": 1
+          },
+          "pathtraver": {
+            "abstain": 11
+          },
+          "proto_pollution": {
+            "abstain": 2
+          },
+          "race": {
+            "abstain": 1
+          },
+          "redirect": {
+            "abstain": 2
+          },
+          "resource": {
+            "abstain": 2
+          },
+          "secrets": {
+            "abstain": 1
+          },
+          "smuggling": {
+            "abstain": 3
+          },
+          "sqli": {
+            "abstain": 8
+          },
+          "ssrf": {
+            "abstain": 5
+          },
+          "ssti": {
+            "abstain": 2
+          },
+          "supply_chain": {
+            "abstain": 1
+          },
+          "tls_transport": {
+            "abstain": 1
+          },
+          "upload": {
+            "abstain": 2
+          },
+          "xss": {
+            "abstain": 20
+          },
+          "xxe": {
+            "abstain": 2
+          }
+        }
+      },
+      "adapter_sha256": "3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395",
+      "adapter_bytes": 73911112
+    },
+    "classifier_arm_a_verified": {
+      "all_gold_eval": {
+        "n": 150,
+        "accuracy": 0.7867,
+        "macro_f1": 0.5189,
+        "weighted_f1": 0.7593,
+        "json_validity_rate": 1.0,
+        "reliability_rate": 1.0,
+        "ece_10bin": 0.0633,
+        "abstention_rate": 0.0,
+        "abstention_count": 0,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 1718.13,
+        "latency_p50_ms": 1691.43,
+        "latency_p95_ms": 1840.89,
+        "per_class": {
+          "access_control": {
+            "precision": 0.6786,
+            "recall": 0.8261,
+            "f1": 0.7451,
+            "support": 23,
+            "tp": 19,
+            "fp": 9,
+            "fn": 4
+          },
+          "auth": {
+            "precision": 0.8462,
+            "recall": 1.0,
+            "f1": 0.9167,
+            "support": 11,
+            "tp": 11,
+            "fp": 2,
+            "fn": 0
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.5385,
+            "recall": 0.5,
+            "f1": 0.5185,
+            "support": 14,
+            "tp": 7,
+            "fp": 6,
+            "fn": 7
+          },
+          "codeinj": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1,
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "deser": {
+            "precision": 0.6,
+            "recall": 1.0,
+            "f1": 0.75,
+            "support": 3,
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          },
+          "info_disclosure": {
+            "precision": 0.8261,
+            "recall": 1.0,
+            "f1": 0.9048,
+            "support": 19,
+            "tp": 19,
+            "fp": 4,
+            "fn": 0
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 4,
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.7273,
+            "recall": 0.7273,
+            "f1": 0.7273,
+            "support": 11,
+            "tp": 8,
+            "fp": 3,
+            "fn": 3
+          },
+          "proto_pollution": {
+            "precision": 0.3333,
+            "recall": 0.5,
+            "f1": 0.4,
+            "support": 2,
+            "tp": 1,
+            "fp": 2,
+            "fn": 1
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "resource": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 1.0,
+            "recall": 0.6667,
+            "f1": 0.8,
+            "support": 3,
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "sqli": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 8,
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "ssrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "ssti": {
+            "precision": 0.3333,
+            "recall": 0.5,
+            "f1": 0.4,
+            "support": 2,
+            "tp": 1,
+            "fp": 2,
+            "fn": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "xss": {
+            "precision": 1.0,
+            "recall": 0.95,
+            "f1": 0.9744,
+            "support": 20,
+            "tp": 19,
+            "fp": 0,
+            "fn": 1
+          },
+          "xxe": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 2,
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "auth": 2,
+            "access_control": 19,
+            "info_disclosure": 2
+          },
+          "auth": {
+            "auth": 11
+          },
+          "business_logic": {
+            "access_control": 1
+          },
+          "clickjacking": {
+            "access_control": 2
+          },
+          "cmdi": {
+            "pathtraver": 2,
+            "proto_pollution": 1,
+            "ssti": 1,
+            "cmdi": 7,
+            "deser": 2,
+            "info_disclosure": 1
+          },
+          "codeinj": {
+            "codeinj": 1
+          },
+          "cors": {
+            "cmdi": 1
+          },
+          "crypto_weak": {
+            "access_control": 1
+          },
+          "csrf": {
+            "csrf": 4,
+            "pathtraver": 1
+          },
+          "deser": {
+            "deser": 3
+          },
+          "info_disclosure": {
+            "info_disclosure": 19
+          },
+          "insecure_design": {
+            "access_control": 1
+          },
+          "invalid_report": {
+            "invalid_report": 4
+          },
+          "memory_safety": {
+            "cmdi": 1
+          },
+          "pathtraver": {
+            "access_control": 1,
+            "pathtraver": 8,
+            "codeinj": 1,
+            "cmdi": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 1,
+            "access_control": 1
+          },
+          "race": {
+            "access_control": 1
+          },
+          "redirect": {
+            "xxe": 1,
+            "redirect": 1
+          },
+          "resource": {
+            "resource": 2
+          },
+          "secrets": {
+            "cmdi": 1
+          },
+          "smuggling": {
+            "info_disclosure": 1,
+            "smuggling": 2
+          },
+          "sqli": {
+            "sqli": 8
+          },
+          "ssrf": {
+            "ssrf": 4,
+            "cmdi": 1
+          },
+          "ssti": {
+            "cmdi": 1,
+            "ssti": 1
+          },
+          "supply_chain": {
+            "ssti": 1
+          },
+          "tls_transport": {
+            "access_control": 1
+          },
+          "upload": {
+            "upload": 2
+          },
+          "xss": {
+            "xss": 19,
+            "proto_pollution": 1
+          },
+          "xxe": {
+            "xxe": 2
+          }
+        }
+      },
+      "template_heldout_subset": {
+        "n": 150,
+        "accuracy": 0.7867,
+        "macro_f1": 0.5189,
+        "weighted_f1": 0.7593,
+        "json_validity_rate": 1.0,
+        "reliability_rate": 1.0,
+        "ece_10bin": 0.0633,
+        "abstention_rate": 0.0,
+        "abstention_count": 0,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 1718.13,
+        "latency_p50_ms": 1691.43,
+        "latency_p95_ms": 1840.89,
+        "per_class": {
+          "access_control": {
+            "precision": 0.6786,
+            "recall": 0.8261,
+            "f1": 0.7451,
+            "support": 23,
+            "tp": 19,
+            "fp": 9,
+            "fn": 4
+          },
+          "auth": {
+            "precision": 0.8462,
+            "recall": 1.0,
+            "f1": 0.9167,
+            "support": 11,
+            "tp": 11,
+            "fp": 2,
+            "fn": 0
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2
+          },
+          "cmdi": {
+            "precision": 0.5385,
+            "recall": 0.5,
+            "f1": 0.5185,
+            "support": 14,
+            "tp": 7,
+            "fp": 6,
+            "fn": 7
+          },
+          "codeinj": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1,
+            "tp": 1,
+            "fp": 1,
+            "fn": 0
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "csrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "deser": {
+            "precision": 0.6,
+            "recall": 1.0,
+            "f1": 0.75,
+            "support": 3,
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          },
+          "info_disclosure": {
+            "precision": 0.8261,
+            "recall": 1.0,
+            "f1": 0.9048,
+            "support": 19,
+            "tp": 19,
+            "fp": 4,
+            "fn": 0
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 4,
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.7273,
+            "recall": 0.7273,
+            "f1": 0.7273,
+            "support": 11,
+            "tp": 8,
+            "fp": 3,
+            "fn": 3
+          },
+          "proto_pollution": {
+            "precision": 0.3333,
+            "recall": 0.5,
+            "f1": 0.4,
+            "support": 2,
+            "tp": 1,
+            "fp": 2,
+            "fn": 1
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "resource": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 1.0,
+            "recall": 0.6667,
+            "f1": 0.8,
+            "support": 3,
+            "tp": 2,
+            "fp": 0,
+            "fn": 1
+          },
+          "sqli": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 8,
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "ssrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "ssti": {
+            "precision": 0.3333,
+            "recall": 0.5,
+            "f1": 0.4,
+            "support": 2,
+            "tp": 1,
+            "fp": 2,
+            "fn": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "xss": {
+            "precision": 1.0,
+            "recall": 0.95,
+            "f1": 0.9744,
+            "support": 20,
+            "tp": 19,
+            "fp": 0,
+            "fn": 1
+          },
+          "xxe": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 2,
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "auth": 2,
+            "access_control": 19,
+            "info_disclosure": 2
+          },
+          "auth": {
+            "auth": 11
+          },
+          "business_logic": {
+            "access_control": 1
+          },
+          "clickjacking": {
+            "access_control": 2
+          },
+          "cmdi": {
+            "pathtraver": 2,
+            "proto_pollution": 1,
+            "ssti": 1,
+            "cmdi": 7,
+            "deser": 2,
+            "info_disclosure": 1
+          },
+          "codeinj": {
+            "codeinj": 1
+          },
+          "cors": {
+            "cmdi": 1
+          },
+          "crypto_weak": {
+            "access_control": 1
+          },
+          "csrf": {
+            "csrf": 4,
+            "pathtraver": 1
+          },
+          "deser": {
+            "deser": 3
+          },
+          "info_disclosure": {
+            "info_disclosure": 19
+          },
+          "insecure_design": {
+            "access_control": 1
+          },
+          "invalid_report": {
+            "invalid_report": 4
+          },
+          "memory_safety": {
+            "cmdi": 1
+          },
+          "pathtraver": {
+            "access_control": 1,
+            "pathtraver": 8,
+            "codeinj": 1,
+            "cmdi": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 1,
+            "access_control": 1
+          },
+          "race": {
+            "access_control": 1
+          },
+          "redirect": {
+            "xxe": 1,
+            "redirect": 1
+          },
+          "resource": {
+            "resource": 2
+          },
+          "secrets": {
+            "cmdi": 1
+          },
+          "smuggling": {
+            "info_disclosure": 1,
+            "smuggling": 2
+          },
+          "sqli": {
+            "sqli": 8
+          },
+          "ssrf": {
+            "ssrf": 4,
+            "cmdi": 1
+          },
+          "ssti": {
+            "cmdi": 1,
+            "ssti": 1
+          },
+          "supply_chain": {
+            "ssti": 1
+          },
+          "tls_transport": {
+            "access_control": 1
+          },
+          "upload": {
+            "upload": 2
+          },
+          "xss": {
+            "xss": 19,
+            "proto_pollution": 1
+          },
+          "xxe": {
+            "xxe": 2
+          }
+        }
+      },
+      "adapter_sha256": "9c833b14c1a39a688b46bb0f9696bb6685df01b9996a6ec38965760ea5acdb3f",
+      "adapter_bytes": 73911112
+    },
+    "classifier_arm_b_verified_weak": {
+      "all_gold_eval": {
+        "n": 150,
+        "accuracy": 0.8467,
+        "macro_f1": 0.6019,
+        "weighted_f1": 0.8212,
+        "json_validity_rate": 1.0,
+        "reliability_rate": 1.0,
+        "ece_10bin": 0.0033,
+        "abstention_rate": 0.0,
+        "abstention_count": 0,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 1715.23,
+        "latency_p50_ms": 1696.49,
+        "latency_p95_ms": 1744.88,
+        "per_class": {
+          "access_control": {
+            "precision": 0.7857,
+            "recall": 0.9565,
+            "f1": 0.8627,
+            "support": 23,
+            "tp": 22,
+            "fp": 6,
+            "fn": 1
+          },
+          "auth": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 11,
+            "tp": 11,
+            "fp": 0,
+            "fn": 0
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "cmdi": {
+            "precision": 0.6154,
+            "recall": 0.5714,
+            "f1": 0.5926,
+            "support": 14,
+            "tp": 8,
+            "fp": 5,
+            "fn": 6
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "csrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "deser": {
+            "precision": 0.6,
+            "recall": 1.0,
+            "f1": 0.75,
+            "support": 3,
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          },
+          "info_disclosure": {
+            "precision": 0.9048,
+            "recall": 1.0,
+            "f1": 0.95,
+            "support": 19,
+            "tp": 19,
+            "fp": 2,
+            "fn": 0
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 4,
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.7273,
+            "recall": 0.7273,
+            "f1": 0.7273,
+            "support": 11,
+            "tp": 8,
+            "fp": 3,
+            "fn": 3
+          },
+          "proto_pollution": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 2,
+            "fp": 2,
+            "fn": 0
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "resource": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.6667,
+            "recall": 0.6667,
+            "f1": 0.6667,
+            "support": 3,
+            "tp": 2,
+            "fp": 1,
+            "fn": 1
+          },
+          "sqli": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 8,
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "ssrf": {
+            "precision": 0.8333,
+            "recall": 1.0,
+            "f1": 0.9091,
+            "support": 5,
+            "tp": 5,
+            "fp": 1,
+            "fn": 0
+          },
+          "ssti": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "xss": {
+            "precision": 1.0,
+            "recall": 0.95,
+            "f1": 0.9744,
+            "support": 20,
+            "tp": 19,
+            "fp": 0,
+            "fn": 1
+          },
+          "xxe": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 2,
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "access_control": 22,
+            "info_disclosure": 1
+          },
+          "auth": {
+            "auth": 11
+          },
+          "business_logic": {
+            "access_control": 1
+          },
+          "clickjacking": {
+            "clickjacking": 2
+          },
+          "cmdi": {
+            "pathtraver": 2,
+            "proto_pollution": 1,
+            "ssrf": 1,
+            "cmdi": 8,
+            "deser": 2
+          },
+          "codeinj": {
+            "cmdi": 1
+          },
+          "cors": {
+            "access_control": 1
+          },
+          "crypto_weak": {
+            "crypto_weak": 1
+          },
+          "csrf": {
+            "csrf": 4,
+            "pathtraver": 1
+          },
+          "deser": {
+            "deser": 3
+          },
+          "info_disclosure": {
+            "info_disclosure": 19
+          },
+          "insecure_design": {
+            "xxe": 1
+          },
+          "invalid_report": {
+            "invalid_report": 4
+          },
+          "memory_safety": {
+            "cmdi": 1
+          },
+          "pathtraver": {
+            "access_control": 2,
+            "pathtraver": 8,
+            "cmdi": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 2
+          },
+          "race": {
+            "access_control": 1
+          },
+          "redirect": {
+            "redirect": 2
+          },
+          "resource": {
+            "resource": 2
+          },
+          "secrets": {
+            "access_control": 1
+          },
+          "smuggling": {
+            "cmdi": 1,
+            "smuggling": 2
+          },
+          "sqli": {
+            "sqli": 8
+          },
+          "ssrf": {
+            "ssrf": 5
+          },
+          "ssti": {
+            "cmdi": 1,
+            "ssti": 1
+          },
+          "supply_chain": {
+            "smuggling": 1
+          },
+          "tls_transport": {
+            "info_disclosure": 1
+          },
+          "upload": {
+            "upload": 2
+          },
+          "xss": {
+            "xss": 19,
+            "proto_pollution": 1
+          },
+          "xxe": {
+            "xxe": 2
+          }
+        }
+      },
+      "template_heldout_subset": {
+        "n": 150,
+        "accuracy": 0.8467,
+        "macro_f1": 0.6019,
+        "weighted_f1": 0.8212,
+        "json_validity_rate": 1.0,
+        "reliability_rate": 1.0,
+        "ece_10bin": 0.0033,
+        "abstention_rate": 0.0,
+        "abstention_count": 0,
+        "negative_rejection_rate": 1.0,
+        "latency_mean_ms": 1715.23,
+        "latency_p50_ms": 1696.49,
+        "latency_p95_ms": 1744.88,
+        "per_class": {
+          "access_control": {
+            "precision": 0.7857,
+            "recall": 0.9565,
+            "f1": 0.8627,
+            "support": 23,
+            "tp": 22,
+            "fp": 6,
+            "fn": 1
+          },
+          "auth": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 11,
+            "tp": 11,
+            "fp": 0,
+            "fn": 0
+          },
+          "business_logic": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "clickjacking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "cmdi": {
+            "precision": 0.6154,
+            "recall": 0.5714,
+            "f1": 0.5926,
+            "support": 14,
+            "tp": 8,
+            "fp": 5,
+            "fn": 6
+          },
+          "codeinj": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "cors": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "crypto_weak": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          "csrf": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5,
+            "tp": 4,
+            "fp": 0,
+            "fn": 1
+          },
+          "deser": {
+            "precision": 0.6,
+            "recall": 1.0,
+            "f1": 0.75,
+            "support": 3,
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          },
+          "info_disclosure": {
+            "precision": 0.9048,
+            "recall": 1.0,
+            "f1": 0.95,
+            "support": 19,
+            "tp": 19,
+            "fp": 2,
+            "fn": 0
+          },
+          "insecure_design": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "invalid_report": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 4,
+            "tp": 4,
+            "fp": 0,
+            "fn": 0
+          },
+          "memory_safety": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "pathtraver": {
+            "precision": 0.7273,
+            "recall": 0.7273,
+            "f1": 0.7273,
+            "support": 11,
+            "tp": 8,
+            "fp": 3,
+            "fn": 3
+          },
+          "proto_pollution": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 2,
+            "fp": 2,
+            "fn": 0
+          },
+          "race": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "redirect": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "resource": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "secrets": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "smuggling": {
+            "precision": 0.6667,
+            "recall": 0.6667,
+            "f1": 0.6667,
+            "support": 3,
+            "tp": 2,
+            "fp": 1,
+            "fn": 1
+          },
+          "sqli": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 8,
+            "tp": 8,
+            "fp": 0,
+            "fn": 0
+          },
+          "ssrf": {
+            "precision": 0.8333,
+            "recall": 1.0,
+            "f1": 0.9091,
+            "support": 5,
+            "tp": 5,
+            "fp": 1,
+            "fn": 0
+          },
+          "ssti": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 2,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1
+          },
+          "supply_chain": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "tls_transport": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          "upload": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "xss": {
+            "precision": 1.0,
+            "recall": 0.95,
+            "f1": 0.9744,
+            "support": 20,
+            "tp": 19,
+            "fp": 0,
+            "fn": 1
+          },
+          "xxe": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 2,
+            "tp": 2,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "confusion_matrix": {
+          "access_control": {
+            "access_control": 22,
+            "info_disclosure": 1
+          },
+          "auth": {
+            "auth": 11
+          },
+          "business_logic": {
+            "access_control": 1
+          },
+          "clickjacking": {
+            "clickjacking": 2
+          },
+          "cmdi": {
+            "pathtraver": 2,
+            "proto_pollution": 1,
+            "ssrf": 1,
+            "cmdi": 8,
+            "deser": 2
+          },
+          "codeinj": {
+            "cmdi": 1
+          },
+          "cors": {
+            "access_control": 1
+          },
+          "crypto_weak": {
+            "crypto_weak": 1
+          },
+          "csrf": {
+            "csrf": 4,
+            "pathtraver": 1
+          },
+          "deser": {
+            "deser": 3
+          },
+          "info_disclosure": {
+            "info_disclosure": 19
+          },
+          "insecure_design": {
+            "xxe": 1
+          },
+          "invalid_report": {
+            "invalid_report": 4
+          },
+          "memory_safety": {
+            "cmdi": 1
+          },
+          "pathtraver": {
+            "access_control": 2,
+            "pathtraver": 8,
+            "cmdi": 1
+          },
+          "proto_pollution": {
+            "proto_pollution": 2
+          },
+          "race": {
+            "access_control": 1
+          },
+          "redirect": {
+            "redirect": 2
+          },
+          "resource": {
+            "resource": 2
+          },
+          "secrets": {
+            "access_control": 1
+          },
+          "smuggling": {
+            "cmdi": 1,
+            "smuggling": 2
+          },
+          "sqli": {
+            "sqli": 8
+          },
+          "ssrf": {
+            "ssrf": 5
+          },
+          "ssti": {
+            "cmdi": 1,
+            "ssti": 1
+          },
+          "supply_chain": {
+            "smuggling": 1
+          },
+          "tls_transport": {
+            "info_disclosure": 1
+          },
+          "upload": {
+            "upload": 2
+          },
+          "xss": {
+            "xss": 19,
+            "proto_pollution": 1
+          },
+          "xxe": {
+            "xxe": 2
+          }
+        }
+      },
+      "adapter_sha256": "c5290e9b636cdd4870ae40c60ae4272ec9d393468513b0387811f14648113995",
+      "adapter_bytes": 73911112
+    }
+  },
+  "qlora_v1_bilingual_regression_smoke": {
+    "smoke_n": 4,
+    "languages": [
+      "en",
+      "en",
+      "ar",
+      "ar"
+    ],
+    "json_valid": 4,
+    "authoritative_fields_preserved": 4,
+    "schema_checked": "status+severity+cwe (7-key QLoRA v1 contract)",
+    "mean_latency_ms": 5392.99,
+    "sha256": "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218"
+  }
+}

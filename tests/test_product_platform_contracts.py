@@ -24,6 +24,7 @@ EXPECTED_COMPONENTS = {
     "authoritative_lookup",
     "knowledge_updater",
     "qlora",
+    "qlora_classifier",
     "groq",
     "openrouter",
     "single_llm",
@@ -113,6 +114,8 @@ async def test_ai_control_center_honest_states_and_no_secrets(client):
     assert comps["ml_triage"]["enabled"] is False
     assert comps["ml_triage"]["health"] == "unavailable:model_artifact_missing"
     assert comps["qlora"]["enabled"] is False
+    assert comps["qlora_classifier"]["state"] == "experimental"
+    assert comps["qlora_classifier"]["enabled"] is False
     assert comps["fp_model_new"]["enabled"] is False
     assert comps["fp_model_new"]["health"] == "not_shipped"
     assert 'api_key"' not in r.text
@@ -400,6 +403,8 @@ async def test_secret_env_and_provider_keys_never_leak_in_ai_endpoints(client, m
     comps = {c["id"]: c for c in cc["components"]}
     assert comps["groq"]["enabled"] is False  # fastest preset keeps LLM off
     assert comps["qlora"]["enabled"] is False
+    assert comps["qlora_classifier"]["state"] == "experimental"
+    assert comps["qlora_classifier"]["enabled"] is False
 
 
 def test_html_report_escapes_title_cwe_parameter_and_all_fields(tmp_path: Path):
