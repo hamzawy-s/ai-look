@@ -1,0 +1,391 @@
+{
+  "schema_version": "ailook.qlora_readiness.v1",
+  "generated_at": "2026-12-29T16:14:14.834439Z",
+  "training_executed_in_this_phase": false,
+  "base_model": {
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "license": "Apache-2.0"
+  },
+  "dataset": {
+    "repo": "PentesterFlow/OffsecCyber",
+    "revision": "e2aa04114f466659701cf999dfa27a2ebf7054ef",
+    "license": "Apache-2.0",
+    "language_scope": "English-only effective coverage (0 Arabic in verified train/valid/test; 1 incidental Arabic in weak train)"
+  },
+  "existing_adapters_preserved": [
+    {
+      "label": "qlora_v1_bilingual_explainer",
+      "run_id": "run-20261229-qwen25-1.5b-r16-s42",
+      "role": "bilingual_report_explainer_baseline",
+      "valid": true,
+      "bytes": 73911112,
+      "tensor_count": 392,
+      "sha256": "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218",
+      "matches_expected_sha256": true,
+      "issues": []
+    },
+    {
+      "label": "qlora_v2_mixed_pilot",
+      "run_id": "run-offseccyber-qwen25-1.5b-qlora-v2",
+      "role": "experimental_mixed_pilot",
+      "valid": true,
+      "bytes": 73911112,
+      "tensor_count": 392,
+      "sha256": "3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395",
+      "matches_expected_sha256": true,
+      "issues": []
+    },
+    {
+      "label": "classifier_stage1_arm_a_verified",
+      "run_id": "run-offseccyber-full-classifier-qwen25-stage1-verified",
+      "role": "experimental_classification_pilot_verified_only",
+      "valid": true,
+      "bytes": 73911112,
+      "tensor_count": 392,
+      "sha256": "9c833b14c1a39a688b46bb0f9696bb6685df01b9996a6ec38965760ea5acdb3f",
+      "matches_expected_sha256": true,
+      "issues": []
+    },
+    {
+      "label": "classifier_stage1_arm_b_verified_weak",
+      "run_id": "run-offseccyber-full-classifier-qwen25-stage1-verified-weak",
+      "role": "experimental_classification_pilot_verified_plus_weak",
+      "valid": true,
+      "bytes": 73911112,
+      "tensor_count": 392,
+      "sha256": "c5290e9b636cdd4870ae40c60ae4272ec9d393468513b0387811f14648113995",
+      "matches_expected_sha256": true,
+      "issues": []
+    },
+    {
+      "label": "classifier_selected_export",
+      "run_id": "run-offseccyber-full-classifier-qwen25",
+      "role": "experimental_classification_pilot_selected_copy",
+      "valid": true,
+      "bytes": 73911112,
+      "tensor_count": 392,
+      "sha256": "c5290e9b636cdd4870ae40c60ae4272ec9d393468513b0387811f14648113995",
+      "matches_expected_sha256": true,
+      "issues": []
+    }
+  ],
+  "split_counts": {
+    "train_verified_clean": 23297,
+    "train_weak_clean": 14952,
+    "train_total_eligible": 38249,
+    "valid_verified": 1372,
+    "valid_weak": 898,
+    "test_verified_untouched": 1412,
+    "test_template_heldout_verified": 1412,
+    "test_weak_separate_diagnostic": 856,
+    "test_gold_eval_sample": 150,
+    "upstream_unlabeled_excluded": {
+      "train": 2055,
+      "valid": 97,
+      "test": 90
+    }
+  },
+  "file_audit": {
+    "train_verified_clean.jsonl": {
+      "count": 23297,
+      "sha256": "b87d4013fdb3cbe1f42a42011b6f2fecea8a30b4b2f9852e0b91a5b0c6fed1c5",
+      "classes": 35,
+      "rare_classes_lt10": {
+        "graphql": 6,
+        "ldapi": 5,
+        "misconfig": 7,
+        "oauth": 8,
+        "race": 8
+      },
+      "arabic_count": 0,
+      "negative_count": 42,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "h1": 623,
+        "qwen_cve": 22674
+      }
+    },
+    "train_weak_clean.jsonl": {
+      "count": 14952,
+      "sha256": "0ff8330862207dba57b7fbce084d3576f63a11e0c83097441326607d03725b5e",
+      "classes": 27,
+      "rare_classes_lt10": {
+        "ldapi": 7
+      },
+      "arabic_count": 1,
+      "negative_count": 0,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "NVD CVE 2.0 annual feed": 12329,
+        "portswigger_labs_sft": 3,
+        "web_offensive_elite_v2_sft": 2620
+      }
+    },
+    "valid_verified.jsonl": {
+      "count": 1372,
+      "sha256": "4633ed6d7c6763d39dcd2f88a39cf9da332f997b2210ee57a321606ce6155b1d",
+      "classes": 30,
+      "rare_classes_lt10": {
+        "business_logic": 2,
+        "cors": 2,
+        "crypto_weak": 8,
+        "input_validation": 2,
+        "insecure_design": 2,
+        "invalid_report": 2,
+        "race": 1,
+        "secrets": 5,
+        "supply_chain": 1,
+        "tls_transport": 1
+      },
+      "arabic_count": 0,
+      "negative_count": 2,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "h1": 38,
+        "qwen_cve": 1334
+      }
+    },
+    "valid_weak.jsonl": {
+      "count": 898,
+      "sha256": "50404a9c72194c093eae725f4d6d74157a6946ed934d31f610892f870cb13a32",
+      "classes": 25,
+      "rare_classes_lt10": {
+        "business_logic": 2,
+        "cors": 2,
+        "memory_safety": 6,
+        "race": 2,
+        "secrets": 2,
+        "tls_transport": 4
+      },
+      "arabic_count": 0,
+      "negative_count": 0,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "NVD CVE 2.0 annual feed": 757,
+        "web_offensive_elite_v2_sft": 141
+      }
+    },
+    "test_verified.jsonl": {
+      "count": 1412,
+      "sha256": "5980db992c2cdec42dc083b13ecb561158856365b3b6286111e96d0b50c8a258",
+      "classes": 29,
+      "rare_classes_lt10": {
+        "business_logic": 1,
+        "codeinj": 8,
+        "cors": 2,
+        "crypto_weak": 7,
+        "insecure_design": 1,
+        "invalid_report": 4,
+        "memory_safety": 6,
+        "race": 1,
+        "secrets": 6,
+        "supply_chain": 1,
+        "tls_transport": 1
+      },
+      "arabic_count": 0,
+      "negative_count": 4,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "h1": 42,
+        "qwen_cve": 1370
+      }
+    },
+    "test_template_heldout.jsonl": {
+      "count": 1412,
+      "sha256": "5980db992c2cdec42dc083b13ecb561158856365b3b6286111e96d0b50c8a258",
+      "classes": 29,
+      "rare_classes_lt10": {
+        "business_logic": 1,
+        "codeinj": 8,
+        "cors": 2,
+        "crypto_weak": 7,
+        "insecure_design": 1,
+        "invalid_report": 4,
+        "memory_safety": 6,
+        "race": 1,
+        "secrets": 6,
+        "supply_chain": 1,
+        "tls_transport": 1
+      },
+      "arabic_count": 0,
+      "negative_count": 4,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "h1": 42,
+        "qwen_cve": 1370
+      }
+    },
+    "test_weak.jsonl": {
+      "count": 856,
+      "sha256": "56b8e2834d3cf30a145c367759379a394a38b72e67130aa6936b28b59326d985",
+      "classes": 26,
+      "rare_classes_lt10": {
+        "business_logic": 1,
+        "cors": 2,
+        "crypto_weak": 4,
+        "insecure_design": 2,
+        "ldapi": 1,
+        "memory_safety": 6,
+        "secrets": 2,
+        "tls_transport": 3
+      },
+      "arabic_count": 0,
+      "negative_count": 0,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "NVD CVE 2.0 annual feed": 712,
+        "web_offensive_elite_v2_sft": 144
+      }
+    },
+    "test_gold_eval_sample.jsonl": {
+      "count": 150,
+      "sha256": "fa2faa25685d0d0b87403cb4a4ed47cfc88678f405b50f3df15d303ee8a3f21c",
+      "classes": 29,
+      "rare_classes_lt10": {
+        "business_logic": 1,
+        "clickjacking": 2,
+        "codeinj": 1,
+        "cors": 1,
+        "crypto_weak": 1,
+        "csrf": 5,
+        "deser": 3,
+        "insecure_design": 1,
+        "invalid_report": 4,
+        "memory_safety": 1,
+        "proto_pollution": 2,
+        "race": 1,
+        "redirect": 2,
+        "resource": 2,
+        "secrets": 1,
+        "smuggling": 3,
+        "sqli": 8,
+        "ssrf": 5,
+        "ssti": 2,
+        "supply_chain": 1,
+        "tls_transport": 1,
+        "upload": 2,
+        "xxe": 2
+      },
+      "arabic_count": 0,
+      "negative_count": 4,
+      "internal_content_hash_dups": 0,
+      "sources": {
+        "h1": 5,
+        "qwen_cve": 145
+      }
+    }
+  },
+  "residual_cross_split_overlap": {
+    "cve": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "prompt_hash": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "content_hash": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "h1_id": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    },
+    "template_hash": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 8
+    },
+    "near_sig": {
+      "train_valid": 0,
+      "train_test": 0,
+      "valid_test": 0
+    }
+  },
+  "compute_and_storage_estimate": {
+    "hardware_measured": "NVIDIA GeForce RTX 3060 Laptop GPU (6144 MiB VRAM)",
+    "runtime_config": "bs=2, grad_accum=8 (effective_bs=16), max_seq_length=320, optim=adamw_torch, save_only_model=True, fp16 NF4",
+    "measured_throughput_samples_per_sec": {
+      "arm_a": 2.518,
+      "arm_b": 2.632
+    },
+    "measured_vram_mib": {
+      "peak_allocated": 3766.8,
+      "peak_reserved_arm_b": 5340.0
+    },
+    "free_disk_workspace_gb": 53.32,
+    "checkpoint_size_mib_save_only_model": 70.5,
+    "recommended_max_checkpoints_kept": 2,
+    "estimated_storage_required_gb": 1.0,
+    "verified_only_full_epoch": {
+      "train_count": 23297,
+      "steps_per_epoch": 1457,
+      "estimated_minutes_at_arm_a_sps": 154.2,
+      "estimated_minutes_at_arm_b_sps": 147.5
+    },
+    "verified_plus_weak_full_epoch": {
+      "train_count": 38249,
+      "steps_per_epoch": 2391,
+      "estimated_minutes_at_arm_a_sps": 253.2,
+      "estimated_minutes_at_arm_b_sps": 242.2
+    },
+    "reproducibility_requirements": [
+      "Pin base model Qwen/Qwen2.5-1.5B-Instruct revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 (Apache-2.0)",
+      "Pin OffsecCyber snapshot revision e2aa04114f466659701cf999dfa27a2ebf7054ef",
+      "Verify split SHA-256 checksums before loading training data",
+      "Use fixed seed=42 and optim=adamw_torch + save_only_model=True on Windows CUDA",
+      "Never evaluate checkpoint candidates on test_verified until final model selection is frozen"
+    ]
+  },
+  "model_selection_policy": {
+    "accuracy_alone_forbidden": true,
+    "baseline_reference": {
+      "deterministic_baseline": {
+        "accuracy": 0.8267,
+        "macro_f1": 0.7041,
+        "ece_10bin": 0.2367
+      },
+      "stage1_pilot_arm_b": {
+        "accuracy": 0.8467,
+        "macro_f1": 0.6019,
+        "ece_10bin": 0.0033,
+        "scope": "stage1_stratified_ablation (NOT full dataset)"
+      }
+    },
+    "mandatory_gates": {
+      "json_validity_min": 0.99,
+      "authority_violations_max": 0,
+      "macro_f1_target": "> 0.7041 (must beat deterministic baseline)",
+      "ece_10bin_max": 0.05,
+      "per_class_reporting": "Mandatory for all 30+ test classes including rare classes (<10 support)",
+      "weak_label_sensitivity": "Track verified-only vs verified+weak on separate metrics; never merge",
+      "abstention_and_negatives": "Evaluate negative/invalid-report rejection separately from positive classes",
+      "reliability_and_latency": "Report failure/timeout rate and mean/p50/p95 ms per item",
+      "test_isolation": "test_verified remains untouched until final post-selection evaluation"
+    }
+  },
+  "readiness_decision": {
+    "dataset_readiness": "GO",
+    "local_rtx3060_single_session_full_training": "NO-GO",
+    "staged_or_cloud_linux_gpu_full_training": "GO_WITH_CONDITIONS",
+    "conditions": [
+      "Run on a dedicated 16–24 GB Linux CUDA GPU (or scheduled multi-stage resumable overnight run) rather than a single laptop RTX 3060 session",
+      "Keep verified-only and verified+weak experiments separate with distinct run IDs and evaluation tables",
+      "Preserve QLoRA v1 (bilingual EN/AR report explainer) untouched; do not replace it with an English-only classifier",
+      "Apply multi-metric Model Selection Policy (Macro-F1, per-class F1, ECE, abstention, reliability, latency — never Accuracy alone)",
+      "Address rare tail classes (<10 support) explicitly via class-weighted sampling or honest abstention/scope exclusion"
+    ],
+    "blockers": [
+      "Local RTX 3060 6 GB laptop runtime: ~2.5–4.2 hours per epoch (1 epoch verified-only / verified+weak)",
+      "No real-finding private evaluation set (heldout_real.jsonl n=124 remains absent)",
+      "Rare classes (<10 examples) in train_verified_clean limit Macro-F1 without targeted balancing or more verified examples",
+      "Upstream OffsecCyber source licensing/attribution review required before redistributing derived weights"
+    ]
+  }
+}
