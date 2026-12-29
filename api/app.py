@@ -346,9 +346,45 @@ def create_app(
         request: Request,
         modes: str = Query(default="sast,sca"),
         include_sarif: bool = Query(default=False),
+        include_source_hints: bool = Query(default=False),
+        workspace_id: str = Query(default="default"),
     ):
+        import re as _re
         import secrets
         from pathlib import Path as _Path
+        from adapters.adapter1.bridge import ADAPTER1_MAX_UPLOAD_BYTES
+        from platform_governance.rbac import (
+            Permission,
+            PermissionDeniedError,
+            Role,
+            parse_role,
+            require_permission,
+        )
+
+        # Optional RBAC role header (defaults to admin when omitted for backward compatibility)
+        raw_role = request.headers.get("x-ailook-role")
+        try:
+            role = parse_role(raw_role, default=Role.ADMIN)
+            require_permission(role, Permission.RUN_OFFLINE_REPLAY)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "INVALID_ROLE", "message": f"Unsupported X-AILook-Role header: {raw_role!r}"},
+            ) from exc
+        except PermissionDeniedError as exc:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "PERMISSION_DENIED", "message": str(exc)},
+            ) from exc
+
+        if not _re.fullmatch(r"[A-Za-z0-9._-]{1,64}", workspace_id) or ".." in workspace_id:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "INVALID_WORKSPACE_ID",
+                    "message": "workspace_id must match [A-Za-z0-9._-]{1,64} without '..'.",
+                },
+            )
 
         # Reject any attempt to supply a local filesystem path via query params
         forbidden_params = {"path", "source_path", "dir", "directory", "file_path", "zip_path"}
@@ -378,7 +414,7 @@ def create_app(
                 detail={"code": "INVALID_MODES", "message": "modes must be a comma-separated subset of 'sast,sca'."},
             )
 
-        max_upload_bytes = 10 * 1024 * 1024
+        max_upload_bytes = ADAPTER1_MAX_UPLOAD_BYTES
         tmp_dir = _Path(service.workspace_root) / ".tmp" / "adapter1-uploads"
         tmp_dir.mkdir(parents=True, exist_ok=True)
         tmp_zip = tmp_dir / f"upload-{secrets.token_hex(8)}.zip"
@@ -404,7 +440,11 @@ def create_app(
                     detail={"code": "EMPTY_ARCHIVE", "message": "Uploaded archive body is empty."},
                 )
             return service.analyze_adapter1_archive(
-                tmp_zip, modes=parsed_modes, include_sarif=include_sarif
+                tmp_zip,
+                modes=parsed_modes,
+                include_sarif=include_sarif,
+                include_source_hints=include_source_hints,
+                workspace_id=workspace_id,
             )
         except ServiceError as err:
             _raise_http(err)

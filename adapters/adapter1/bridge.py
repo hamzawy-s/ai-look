@@ -6,16 +6,34 @@ fingerprints without modifying ``core_engine.py``.
 """
 from __future__ import annotations
 
+import dataclasses
 import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from core_engine import DeduplicationEngine, Finding
 
-from .deps import DependencyAdapter, LocalAdvisoryProvider, UNSUPPORTED_ECOSYSTEMS, VulnerabilityProvider
+from .deps import (
+    DependencyAdapter,
+    LocalAdvisoryProvider,
+    UNSUPPORTED_ECOSYSTEMS,
+    VulnerabilityProvider,
+    _toml_loader,
+)
 from .sandbox import DockerSandbox
 from .sast import SASTAdapter
 from .upload import FileUploadHandler, PreparedWorkspace, UploadLimits
+
+ADAPTER1_VERSION = "1.0.0"
+ADAPTER1_STATUS_SCHEMA_VERSION = "adapter1.status.v1"
+ADAPTER1_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+ADAPTER1_API_LIMITS = UploadLimits(
+    max_files=2000,
+    max_file_bytes=5 * 1024 * 1024,
+    max_total_bytes=50 * 1024 * 1024,
+    max_depth=16,
+    max_compression_ratio=100.0,
+)
 
 
 def _extract_line_from_evidence(finding: Finding) -> Optional[int]:
@@ -126,6 +144,8 @@ def analyze_workspace(
     sca_provider: Optional[VulnerabilityProvider] = None,
     enable_semgrep: bool = False,
     include_sarif: bool = False,
+    include_source_hints: bool = False,
+    workspace_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Run canonical SAST/SCA against a ``PreparedWorkspace`` without executing target code."""
     clean_modes = [m.strip().lower() for m in modes if m.strip().lower() in {"sast", "sca"}]
@@ -145,6 +165,16 @@ def analyze_workspace(
         network_used = bool(sca_res.network_used)
 
     deduped = DeduplicationEngine().deduplicate(raw_findings)
+    provenance: Dict[str, Any] = {
+        "adapter": "adapter1",
+        "adapter_version": ADAPTER1_VERSION,
+        "target_code_executed": False,
+        "network_used": network_used,
+        "authoritative_confirmation": False,
+        "requires_human_review": True,
+    }
+    if workspace_id is not None:
+        provenance["workspace_id"] = workspace_id
     payload: Dict[str, Any] = {
         "modes": clean_modes,
         "findings": deduped,
@@ -155,16 +185,18 @@ def analyze_workspace(
             "file_count": workspace.file_count,
             "total_bytes": workspace.total_bytes,
         },
-        "provenance": {
-            "adapter": "adapter1",
-            "target_code_executed": False,
-            "network_used": network_used,
-            "authoritative_confirmation": False,
-            "requires_human_review": True,
-        },
+        "provenance": provenance,
     }
     if include_sarif:
         payload["sarif"] = findings_to_sarif(deduped)
+    if include_source_hints:
+        bundle = findings_to_source_hints(deduped)
+        payload["source_hints"] = {
+            "bundle_id": bundle.bundle_id,
+            "source_tool": bundle.source_tool,
+            "hint_count": len(bundle.hints),
+            "hints": [dataclasses.asdict(h) for h in bundle.hints],
+        }
     return payload
 
 
@@ -177,6 +209,8 @@ def analyze_zip_archive(
     sca_provider: Optional[VulnerabilityProvider] = None,
     enable_semgrep: bool = False,
     include_sarif: bool = False,
+    include_source_hints: bool = False,
+    workspace_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Safely ingest, analyze, and unconditionally clean up a ZIP source archive."""
     with FileUploadHandler(limits=limits, temp_root=temp_root).prepare_zip(zip_path) as ws:
@@ -186,6 +220,8 @@ def analyze_zip_archive(
             sca_provider=sca_provider,
             enable_semgrep=enable_semgrep,
             include_sarif=include_sarif,
+            include_source_hints=include_source_hints,
+            workspace_id=workspace_id,
         )
 
 
@@ -193,9 +229,23 @@ def adapter1_status() -> Dict[str, Any]:
     """Return honest, secret-free Adapter 1 capability and readiness status."""
     lim = UploadLimits()
     semgrep_present = bool(shutil.which("semgrep"))
+    toml_parser = getattr(_toml_loader, "__name__", None) or "stdlib-fallback"
     return {
         "component": "adapter1",
+        "schema_version": ADAPTER1_STATUS_SCHEMA_VERSION,
+        "version": ADAPTER1_VERSION,
         "state": "ready",
+        "acceptance_status": "ACCEPTED_WITH_LIMITATIONS",
+        "component_states": {
+            "archive_upload": "implemented_verified",
+            "sast_python_ast": "implemented_verified",
+            "sast_js_ts_php": "partially_implemented",
+            "sast_semgrep_optional": "partially_implemented",
+            "sca_pypi_npm_packagist": "implemented_verified",
+            "sca_other_ecosystems": "unavailable",
+            "sarif_source_hints": "implemented_verified",
+            "sandbox": "deferred",
+        },
         "sast": {
             "canonical_module": "adapters/adapter1/sast.py",
             "builtin_engine": "ready",
@@ -228,6 +278,38 @@ def adapter1_status() -> Dict[str, Any]:
                 "max_depth": lim.max_depth,
                 "max_compression_ratio": lim.max_compression_ratio,
             },
+        },
+        "api_limits": {
+            "max_upload_bytes": ADAPTER1_MAX_UPLOAD_BYTES,
+            "max_files": ADAPTER1_API_LIMITS.max_files,
+            "max_file_bytes": ADAPTER1_API_LIMITS.max_file_bytes,
+            "max_total_bytes": ADAPTER1_API_LIMITS.max_total_bytes,
+            "max_depth": ADAPTER1_API_LIMITS.max_depth,
+            "max_compression_ratio": ADAPTER1_API_LIMITS.max_compression_ratio,
+        },
+        "dependencies": {
+            "python_required": ">=3.10",
+            "core_runtime": ["pydantic", "core_engine"],
+            "toml_parser": toml_parser,
+            "optional_requirements_file": "requirements-adapter1.txt",
+            "optional_external_tools": [
+                {
+                    "name": "semgrep",
+                    "version": "1.190.0",
+                    "license": "LGPL-2.1",
+                    "enabled_by_default": False,
+                    "binary_available": semgrep_present,
+                    "failure_behavior": "Raises RuntimeError('semgrep_binary_unavailable') when enable_semgrep=True without binary.",
+                }
+            ],
+            "platform_notes": [
+                "Windows reserved names, ADS, and drive-prefix paths are rejected on all platforms.",
+                "DockerSandbox is deferred and unavailable on all platforms.",
+            ],
+        },
+        "documentation": {
+            "architecture": "docs/adapter1-architecture.md",
+            "completion_audit": "docs/adapter1-completion-audit.md",
         },
         "sandbox": DockerSandbox().status(),
         "sarif_source_hints": {
