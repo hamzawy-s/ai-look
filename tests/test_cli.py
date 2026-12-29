@@ -105,3 +105,97 @@ def test_cli_full_offline_workflow_and_rbac(tmp_path: Path, capsys):
     )
     assert proc.returncode == 0
     assert json.loads(proc.stdout)["cli_mode"] == "offline_administrative_only"
+
+
+def test_cli_help_version_and_distinction():
+    root = Path(__file__).resolve().parent.parent
+    help_proc = subprocess.run(
+        [sys.executable, "-m", "ailook_cli", "--help"],
+        capture_output=True,
+        text=True,
+        cwd=root,
+        check=False,
+    )
+    assert help_proc.returncode == 0
+    assert "Administrative" in help_proc.stdout
+    assert "Offline synthetic fixture replay" in help_proc.stdout
+    assert "NOT live security assessment" in help_proc.stdout
+    assert "Exit codes:" in help_proc.stdout
+
+    ver_proc = subprocess.run(
+        [sys.executable, "-m", "ailook_cli", "--version"],
+        capture_output=True,
+        text=True,
+        cwd=root,
+        check=False,
+    )
+    assert ver_proc.returncode == 0
+    assert "ai-look 1.0.0" in ver_proc.stdout
+
+
+def test_cli_exit_codes_and_workspace_isolation(tmp_path: Path, capsys):
+    db = str(tmp_path / "cli_codes.db")
+    ws_a = ["--db-path", db, "--workspace", "ws-a", "--json"]
+    ws_b = ["--db-path", db, "--workspace", "ws-b", "--json"]
+
+    # Exit 2: invalid config file
+    bad_cfg = tmp_path / "bad_config.yaml"
+    bad_cfg.write_text("ai:\n  api_key: should-not-be-here\n", encoding="utf-8")
+    rc, _ = _run([*ws_a, "validate-config", str(bad_cfg)], capsys)
+    assert rc == 2
+
+    # Exit 2: replay missing --session-id
+    rc, err = _run([*ws_a, "replay", "fixture-adapter1-static"], capsys)
+    assert rc == 2 and "VALIDATION_ERROR" in err
+
+    # Exit 2: invalid ISO timestamp on scope create
+    rc, err = _run(
+        [*ws_a, "scope", "create", "--scope-id", "sc-bad-date", "--name", "Bad Date",
+         "--owner", "Sec", "--auth-ref", "AUTH-BAD", "--valid-until", "not-a-date"],
+        capsys,
+    )
+    assert rc == 2 and "VALIDATION_ERROR" in err
+
+    # Create expired scope -> Exit 4 on session create without override
+    rc, _ = _run(
+        [*ws_a, "scope", "create", "--scope-id", "sc-exp", "--name", "Expired Scope",
+         "--owner", "Sec", "--auth-ref", "AUTH-EXP",
+         "--valid-from", "2020-01-01T00:00:00Z", "--valid-until", "2020-01-02T00:00:00Z"],
+        capsys,
+    )
+    assert rc == 0
+    rc, err = _run(
+        [*ws_a, "session", "create", "--project-id", "p1", "--name", "Blocked", "--scope-id", "sc-exp"],
+        capsys,
+    )
+    assert rc == 4 and "SCOPE_EXPIRED" in err
+
+    # Create active scope + session in ws-a; verify ws-b isolation and Exit 5
+    rc, _ = _run(
+        [*ws_a, "scope", "create", "--scope-id", "sc-a", "--name", "Scope A",
+         "--owner", "Sec", "--auth-ref", "AUTH-A"],
+        capsys,
+    )
+    assert rc == 0
+    rc, _ = _run(
+        [*ws_a, "session", "create", "--session-id", "sess-a", "--project-id", "p-a",
+         "--name", "Sess A", "--scope-id", "sc-a"],
+        capsys,
+    )
+    assert rc == 0
+
+    # Cross-workspace isolation -> Exit 5
+    rc, err = _run([*ws_b, "scope", "show", "sc-a"], capsys)
+    assert rc == 5 and "NOT_FOUND" in err
+    rc, err = _run([*ws_b, "session", "show", "sess-a"], capsys)
+    assert rc == 5 and "NOT_FOUND" in err
+    rc, err = _run([*ws_a, "findings", "show", "sess-a", "missing-finding-id"], capsys)
+    assert rc == 5 and "NOT_FOUND" in err
+
+    # Exit 2: unknown fixture ID on valid session
+    rc, err = _run([*ws_a, "replay", "fixture-does-not-exist", "--session-id", "sess-a"], capsys)
+    assert rc == 2 and "VALIDATION_ERROR" in err
+
+    # Human-readable titles include workspace identifier
+    rc, out = _run(["--db-path", db, "--workspace", "ws-a", "scopes".replace("scopes", "scope"), "list"], capsys)
+    assert rc == 0 and "workspace=ws-a" in out

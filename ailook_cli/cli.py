@@ -43,6 +43,17 @@ from reporting.reporter import Reporter
 
 ROOT = Path(__file__).resolve().parent.parent
 
+CLI_VERSION = "1.0.0"
+
+EXIT_CODES: Dict[int, str] = {
+    0: "Success",
+    1: "Unexpected runtime error",
+    2: "Validation or usage error (invalid config, missing flag, invalid input)",
+    3: "RBAC permission denied for the selected --role",
+    4: "Scope authorization is expired",
+    5: "Requested scope, session, or finding not found",
+}
+
 _KNOWN_ADAPTERS = [
     ("v1_bilingual_explainer", "run-20261229-qwen25-1.5b-r16-s42", "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218", "bilingual_report_explainer_baseline"),
     ("v2_mixed_pilot", "run-offseccyber-qwen25-1.5b-qlora-v2", "3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395", "experimental_mixed_pilot"),
@@ -254,22 +265,36 @@ def _render_report(
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    epilog = (
+        "Command groups:\n"
+        "  Administrative (read/manage local metadata, zero scanning):\n"
+        "    status, validate-config, scope, session, findings, report, audit, ai\n"
+        "  Offline synthetic fixture replay (NOT live security assessment):\n"
+        "    replay list, replay <fixture-id> --session-id <id>\n"
+        "  Legacy Adapter 2 authorized commands (via 'python main.py' only):\n"
+        "    assess, retest, mission\n\n"
+        "Exit codes:\n"
+        + "\n".join(f"  {code}  {desc}" for code, desc in EXIT_CODES.items())
+    )
     p = argparse.ArgumentParser(
         prog="ai-look",
-        description="AI Look offline administrative CLI (zero network scanning or exploitation).",
+        description="AI Look offline administrative CLI (zero network scanning, exploitation, or payload generation).",
+        epilog=epilog,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    p.add_argument("--version", action="version", version=f"ai-look {CLI_VERSION} (offline administrative CLI)")
     p.add_argument("--db-path", default="data/lifecycle.db", help="Shared SQLite DB path (default: data/lifecycle.db)")
-    p.add_argument("--workspace", default="default", help="Workspace identifier (default: default)")
+    p.add_argument("--workspace", default="default", help="Workspace isolation identifier (default: default)")
     p.add_argument("--role", default="admin", choices=["viewer", "analyst", "admin"], help="Administrative RBAC role")
     p.add_argument("--actor", default="cli-operator", help="Audit actor identifier")
     p.add_argument("--json", action="store_true", dest="as_json", help="Emit machine-readable JSON output")
 
     sub = p.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("status", help="Show platform health, component readiness, and adapter checksums")
+    sub.add_parser("status", help="[Admin] Show platform health, component readiness, and adapter checksums")
 
     # session
-    sp_sess = sub.add_parser("session", help="Manage offline assessment sessions")
+    sp_sess = sub.add_parser("session", help="[Admin] Manage offline assessment sessions")
     s_sub = sp_sess.add_subparsers(dest="session_cmd", required=True)
     sc = s_sub.add_parser("create", help="Create an offline session linked to a scope")
     sc.add_argument("--project-id", required=True)
@@ -282,7 +307,7 @@ def _build_parser() -> argparse.ArgumentParser:
     ss.add_argument("session_id")
 
     # scope
-    sp_scope = sub.add_parser("scope", help="Manage administrative scope documentation")
+    sp_scope = sub.add_parser("scope", help="[Admin] Manage administrative scope documentation")
     sc_sub = sp_scope.add_subparsers(dest="scope_cmd", required=True)
     scc = sc_sub.add_parser("create", help="Create administrative scope record (never enables network access)")
     scc.add_argument("--scope-id", required=True)
@@ -300,16 +325,16 @@ def _build_parser() -> argparse.ArgumentParser:
     sch.add_argument("scope_id")
 
     # validate-config
-    sp_val = sub.add_parser("validate-config", help="Validate config.yaml or JSON scope/session file offline")
+    sp_val = sub.add_parser("validate-config", help="[Admin] Validate config.yaml or JSON scope/session file offline")
     sp_val.add_argument("file")
 
     # replay
-    sp_rep = sub.add_parser("replay", help="Replay built-in synthetic fixtures offline")
+    sp_rep = sub.add_parser("replay", help="[Offline Replay] Replay built-in synthetic fixtures offline (NOT live scanning)")
     sp_rep.add_argument("target", help="'list' or a fixture-id")
     sp_rep.add_argument("--session-id", default=None)
 
     # findings
-    sp_find = sub.add_parser("findings", help="Inspect recorded findings, provenance, and lifecycle history")
+    sp_find = sub.add_parser("findings", help="[Admin] Inspect recorded findings, provenance, and lifecycle history")
     f_sub = sp_find.add_subparsers(dest="findings_cmd", required=True)
     fl = f_sub.add_parser("list", help="List findings for a session")
     fl.add_argument("session_id")
@@ -322,7 +347,7 @@ def _build_parser() -> argparse.ArgumentParser:
     fs.add_argument("finding_id")
 
     # report
-    sp_rpt = sub.add_parser("report", help="Export offline session reports")
+    sp_rpt = sub.add_parser("report", help="[Admin] Export offline session reports")
     r_sub = sp_rpt.add_subparsers(dest="report_cmd", required=True)
     rexp = r_sub.add_parser("export", help="Export session report")
     rexp.add_argument("session_id")
@@ -331,12 +356,12 @@ def _build_parser() -> argparse.ArgumentParser:
     rexp.add_argument("--output", default=None)
 
     # audit
-    sp_aud = sub.add_parser("audit", help="Show session/workspace audit trail")
+    sp_aud = sub.add_parser("audit", help="[Admin] Show session/workspace audit trail")
     sp_aud.add_argument("session_id")
     sp_aud.add_argument("--limit", type=int, default=100)
 
     # ai
-    sp_ai = sub.add_parser("ai", help="Inspect AI provider configuration and local evaluation records")
+    sp_ai = sub.add_parser("ai", help="[Admin] Inspect AI provider configuration and local evaluation records")
     a_sub = sp_ai.add_subparsers(dest="ai_cmd", required=True)
     a_sub.add_parser("status", help="Show AI Intelligence & serving status (no secrets)")
     a_sub.add_parser("providers", help="Show provider metadata and credential presence booleans only")
@@ -431,7 +456,7 @@ async def _dispatch(args: argparse.Namespace) -> int:
                 _emit(
                     [{**r.model_dump(mode="json"), "authorization_status": r.authorization_status()} for r in rows],
                     as_json=as_json,
-                    title="Scopes",
+                    title=f"Scopes (workspace={args.workspace})",
                 )
                 return 0
             if args.scope_cmd == "show":
@@ -469,7 +494,7 @@ async def _dispatch(args: argparse.Namespace) -> int:
             if args.session_cmd == "list":
                 require_permission(role, Permission.READ_SESSIONS)
                 rows = await store.list_sessions(workspace_id=args.workspace)
-                _emit([r.model_dump(mode="json") for r in rows], as_json=as_json, title="Sessions")
+                _emit([r.model_dump(mode="json") for r in rows], as_json=as_json, title=f"Sessions (workspace={args.workspace})")
                 return 0
             if args.session_cmd == "show":
                 require_permission(role, Permission.READ_SESSIONS)
@@ -505,7 +530,7 @@ async def _dispatch(args: argparse.Namespace) -> int:
                     source=args.source,
                     cwe_id=args.cwe,
                 )
-                _emit([r.model_dump(mode="json") for r in rows], as_json=as_json, title=f"Findings ({len(rows)})")
+                _emit([r.model_dump(mode="json") for r in rows], as_json=as_json, title=f"Findings ({len(rows)}, workspace={args.workspace})")
                 return 0
             rec = await store.get_session_finding(
                 workspace_id=args.workspace,
@@ -540,7 +565,7 @@ async def _dispatch(args: argparse.Namespace) -> int:
             rows = await store.list_audit_events(
                 workspace_id=args.workspace, session_id=args.session_id, limit=args.limit
             )
-            _emit([r.model_dump(mode="json") for r in rows], as_json=as_json, title="Audit History")
+            _emit([r.model_dump(mode="json") for r in rows], as_json=as_json, title=f"Audit History (workspace={args.workspace})")
             return 0
     finally:
         await store.close()
@@ -552,6 +577,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     try:
         return asyncio.run(_dispatch(args))
+    except ValueError as exc:
+        print(f"ERROR [VALIDATION_ERROR]: {exc}", file=sys.stderr)
+        return 2
     except PermissionDeniedError as exc:
         print(f"ERROR [PERMISSION_DENIED]: {exc}", file=sys.stderr)
         return 3
