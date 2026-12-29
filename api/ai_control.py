@@ -274,7 +274,7 @@ def build_components(
                 "Serve the verified adapter behind an OpenAI-compatible API (e.g., vLLM --enable-lora).",
                 "Set AI_LOOK_QLORA_BASE_URL (without embedded credentials) in the backend environment.",
             ],
-            evidence="Historical source private heldout n=124 (contract compliance, NOT detection): QLoRA+RAG auth 0.976, batch=8 p50 3.90s/item.",
+            evidence="Local RTX 3060 GPU n=40 contract metrics (NOT detection) in docs/ai-explainer-benchmark.md. Historical source private heldout n=124: QLoRA+RAG auth 0.976, batch=8 p50 3.90s/item.",
         ),
         _component(
             "groq",

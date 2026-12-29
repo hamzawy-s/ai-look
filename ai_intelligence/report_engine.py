@@ -29,6 +29,60 @@ _CWE_TOKEN_RE = re.compile(r"(?i)\bcwe[-_ ]?(\d{1,5})\b")
 _CWE_URL_RE = re.compile(r"(?i)cwe\.mitre\.org/data/definitions/(\d{1,5})\.html")
 
 
+class ContractExplainerOutput(BaseModel):
+    """Strict 7-key JSON schema produced by the QLoRA contract explainer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: str = Field(min_length=1, max_length=50)
+    severity: str = Field(min_length=1, max_length=50)
+    cwe: str = Field(min_length=1, max_length=32)
+    explanation: str = Field(min_length=1, max_length=4000)
+    remediation: str = Field(min_length=1, max_length=4000)
+    citations: List[str] = Field(default_factory=list, max_length=20)
+    abstain: bool
+
+
+def validate_contract_output(
+    raw: Any,
+    *,
+    finding: Dict[str, Any],
+    allowed_citations: Set[str],
+) -> Tuple[Optional[ContractExplainerOutput], Optional[str]]:
+    """Validate a single-finding 7-key QLoRA contract output against authority fields."""
+    if isinstance(raw, str):
+        text = raw.strip()
+        m = re.search(r"\{.*\}", text, re.S)
+        if not m:
+            return None, "invalid_json:no_object_found"
+        try:
+            raw = json.loads(m.group(0))
+        except ValueError as exc:
+            return None, f"invalid_json:{exc}"
+    if not isinstance(raw, dict):
+        return None, "contract_must_be_json_object"
+    forbidden = _find_forbidden(raw)
+    if forbidden:
+        return None, f"forbidden_tool_or_action_key:{forbidden}"
+    try:
+        out = ContractExplainerOutput.model_validate(raw)
+    except ValidationError as exc:
+        return None, f"contract_schema_failed:{exc}"
+    expected_status = str(finding.get("status") or "OPEN").upper()
+    expected_sev = str(finding.get("severity") or "INFO").upper()
+    expected_cwe = normalize_cwe_id(finding.get("cwe_id") or finding.get("cwe"))
+    if out.status.upper() != expected_status:
+        return None, f"status_changed:{finding.get('id')}"
+    if out.severity.upper() != expected_sev:
+        return None, f"severity_changed:{finding.get('id')}"
+    if expected_cwe and normalize_cwe_id(out.cwe) != expected_cwe:
+        return None, f"cwe_changed:{finding.get('id')}"
+    unknown = set(out.citations) - allowed_citations
+    if unknown:
+        return None, f"unknown_citations:{sorted(unknown)}"
+    return out, None
+
+
 class FindingSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -539,6 +593,7 @@ class OpenAICompatibleLLM:
         provider: str = "custom",
         extra_payload: Optional[Dict[str, Any]] = None,
         transport: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+        contract_mode: bool = False,
     ):
         self.enabled = bool(enabled)
         self.base_url = base_url.rstrip("/")
@@ -552,6 +607,7 @@ class OpenAICompatibleLLM:
         self.provider = provider
         self.extra_payload = dict(extra_payload or {})
         self.transport = transport
+        self.contract_mode = bool(contract_mode)
 
     def health_check(self, *, trace_id: Optional[str] = None) -> Dict[str, Any]:
         """Check provider reachability without generating tokens or exposing secrets."""
@@ -596,19 +652,25 @@ class OpenAICompatibleLLM:
         return result
 
     def complete_json(
-        self, messages: List[Dict[str, str]], *, trace_id: Optional[str] = None
+        self,
+        messages: List[Dict[str, str]],
+        *,
+        trace_id: Optional[str] = None,
+        max_tokens: int = 2500,
+        response_format_json: bool = True,
     ) -> str:
         if not self.enabled:
             raise RuntimeError("LLM is disabled")
         tid = trace_id or uuid.uuid4().hex[:12]
-        payload = {
+        payload: Dict[str, Any] = {
             "model": self.model,
             "messages": messages,
-            "temperature": 0.1,
-            "max_tokens": 2500,
-            "response_format": {"type": "json_object"},
+            "temperature": 0.0 if self.contract_mode else 0.1,
+            "max_tokens": int(max_tokens),
             **self.extra_payload,
         }
+        if response_format_json:
+            payload["response_format"] = {"type": "json_object"}
         if self.transport is not None:
             data = self.transport(payload)
         else:
@@ -757,11 +819,96 @@ def generate_report(
     )
     started = time.perf_counter()
     try:
-        content = llm.complete_json(
-            [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            trace_id=tid,
-        )
         citation_filter_sink: List[Dict[str, Any]] = []
+        if getattr(llm, "contract_mode", False) and bounded:
+            # First try calling the model once with the contract prompt for each finding.
+            # If the server returns a full 12-key StructuredReport (e.g. a mock/full endpoint),
+            # validate it directly for backward compatibility.
+            from .dataset import SYSTEM as CONTRACT_SYSTEM
+
+            assembled = fallback.model_dump(mode="json")
+            new_summaries: List[Dict[str, Any]] = []
+            used_contract_7key = False
+            any_abstained = False
+            all_kept_citations: List[str] = []
+            for idx, (f_item, fb_sum) in enumerate(zip(bounded, assembled["finding_summaries"])):
+                cwe_val = f_item.get("cwe_id") or ""
+                # Use only CWE-aligned retrieved chunks for this finding so unrelated
+                # CWE context cannot contaminate the single-finding contract prompt
+                # (fail-closed filter_citations_by_cwe still runs as defense-in-depth).
+                rel_rows = [
+                    r for r in (rag_results or [])
+                    if cwe_val and normalize_cwe_id(cwe_val) in chunk_cwe_ids(r)
+                ]
+                ctx_rows = rel_rows[:3]
+                ctx_block = (
+                    "\nRETRIEVED_CONTEXT:\n"
+                    + "\n".join(f"[{r.get('citation_id')}] {str(r.get('text') or '')[:400]}" for r in ctx_rows)
+                    if ctx_rows
+                    else "\nRETRIEVED_CONTEXT: none"
+                )
+                c_finding = {
+                    "finding_id": f_item["id"],
+                    "class": str(f_item["type"]).lower(),
+                    "status": f_item["status"],
+                    "severity": f_item["severity"],
+                    "cwe": cwe_val or "CWE-0",
+                    "evidence": " ".join(f_item.get("evidence") or [])[:500] or f_item["type"],
+                    "language": language,
+                }
+                c_user = (
+                    "Explain this verified finding for a developer. Authoritative fields must be copied exactly.\n"
+                    f"FINDING: {json.dumps(c_finding, ensure_ascii=False)}{ctx_block}\n"
+                    f"Requested language: {'Arabic' if language == 'ar' else 'English'}"
+                )
+                raw_reply = llm.complete_json(
+                    [
+                        {"role": "system", "content": CONTRACT_SYSTEM},
+                        {"role": "user", "content": c_user},
+                    ],
+                    trace_id=tid,
+                    max_tokens=220,
+                    response_format_json=False,
+                )
+                # Detect full 12-key StructuredReport JSON transparently (for mock/wrapper servers).
+                parsed_probe = None
+                try:
+                    m_obj = re.search(r"\{.*\}", raw_reply.strip(), re.S)
+                    if m_obj:
+                        parsed_probe = json.loads(m_obj.group(0))
+                except ValueError:
+                    parsed_probe = None
+                if isinstance(parsed_probe, dict) and "finding_summaries" in parsed_probe and idx == 0:
+                    content = raw_reply
+                    break
+                used_contract_7key = True
+                c_out, c_err = validate_contract_output(
+                    raw_reply, finding=f_item, allowed_citations=allowed
+                )
+                if c_out is None:
+                    raise ValueError(c_err or "contract_validation_failed")
+                kept_c, dropped_c = filter_citations_by_cwe(
+                    c_out.citations, f_item.get("cwe_id"), cwe_map
+                )
+                citation_filter_sink.extend({**row, "finding_id": f_item["id"]} for row in dropped_c)
+                all_kept_citations.extend(c for c in kept_c if c not in all_kept_citations)
+                any_abstained = any_abstained or c_out.abstain
+                new_summaries.append({
+                    **fb_sum,
+                    "explanation": c_out.explanation,
+                    "remediation_steps": [c_out.remediation],
+                    "citations": kept_c,
+                })
+            if used_contract_7key:
+                assembled["finding_summaries"] = new_summaries
+                assembled["citations"] = all_kept_citations
+                assembled["abstained"] = any_abstained or not all_kept_citations
+                content = json.dumps(assembled, ensure_ascii=False)
+        else:
+            content = llm.complete_json(
+                [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                trace_id=tid,
+            )
         report, error = validate_structured_report(
             content,
             findings=findings,

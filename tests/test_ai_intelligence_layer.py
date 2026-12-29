@@ -31,6 +31,7 @@ from ai_intelligence.dataset import (
     BASE_MODEL_ID,
     build_contract_splits,
     build_dataset_manifest,
+    build_record_inventory,
     export_dataset_artifacts,
     validate_records,
 )
@@ -52,6 +53,7 @@ from ai_intelligence.qlora_pipeline import (
     inspect_training_environment,
     run_qlora_training,
     verify_adapter_artifact,
+    verify_training_run_completeness,
 )
 from ai_intelligence.rag import RagIndex, benchmark_rag, documents_from_jsonl, seed_documents
 from ai_intelligence.report_engine import (
@@ -63,6 +65,7 @@ from ai_intelligence.report_engine import (
     filter_citations_by_cwe,
     generate_report,
     normalize_cwe_id,
+    validate_contract_output,
     validate_structured_report,
 )
 from ai_intelligence.security import (
@@ -293,16 +296,37 @@ def test_dataset_schema_splits_leakage_arabic_and_manifest(tmp_path: Path):
     assert not (g_tr & g_te)
     assert not (g_va & g_te)
 
-    # Export and manifest check
+    # Export reconciled v2 raw + 1-to-1 splits + 340-row inventory + manifest check
     exported = export_dataset_artifacts(
         tmp_path / "ds", manifest_path=tmp_path / "manifest.json", workspace_root=tmp_path
     )
     manifest = exported["manifest"]
+    assert manifest["schema_version"] == "contract-explainer-jsonl-v2"
+    assert manifest["upstream_raw_counts"]["upstream_train_300"] == 300
+    assert manifest["upstream_raw_counts"]["upstream_heldout_40"] == 40
+    assert manifest["upstream_raw_counts"]["combined_unique_total"] == 340
+    assert manifest["example_count"]["total_unique_records"] == 340
+    assert manifest["group_distribution"]["total_unique_groups"] == 40
+    assert manifest["duplicate_count"]["cross_split_content_overlap"] == 0
+    assert manifest["duplicate_count"]["cross_split_record_id_overlap"] == 0
+    assert manifest["duplicate_count"]["base_template_token_jaccard"]["pairs_at_or_above_threshold"] == 0
+    assert (tmp_path / "ds" / "raw" / "upstream_train_300.jsonl").is_file()
+    assert (tmp_path / "ds" / "raw" / "upstream_heldout_40.jsonl").is_file()
+    assert (tmp_path / "ds" / "splits" / "train.jsonl").is_file()
+    assert (tmp_path / "ds" / "splits" / "validation.jsonl").is_file()
+    assert (tmp_path / "ds" / "splits" / "test.jsonl").is_file()
+    assert (tmp_path / "ds" / "record_inventory.jsonl").is_file()
+    inv = build_record_inventory(seed=42)
+    assert len(inv) == 340
+    assert len({r["content_hash"] for r in inv}) == 340
+    assert len({r["prompt_hash"] for r in inv}) == 340
+    assert len({r["record_id"] for r in inv}) == 340
     for key in (
         "dataset_id",
         "source",
         "language_distribution",
         "example_count",
+        "group_distribution",
         "schema_version",
         "content_hash",
         "duplicate_count",
@@ -314,6 +338,60 @@ def test_dataset_schema_splits_leakage_arabic_and_manifest(tmp_path: Path):
     assert manifest["secret_and_pii_scan"]["hits"] == 0
     assert manifest["training_eligibility"]["external_real_eval_124"]["present"] is False
     assert (tmp_path / "manifest.json").is_file()
+
+
+def test_contract_7key_validation_and_unprobed_serving_never_claims_ready(tmp_path: Path):
+    valid_7 = json.dumps({
+        "status": "CONFIRMED",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "explanation": "Parameterized queries prevent SQL injection.",
+        "remediation": "Use bound parameters.",
+        "citations": ["cwe-89-sqli#0"],
+        "abstain": False,
+    })
+    parsed, err = validate_contract_output(
+        valid_7, finding=FINDINGS[0], allowed_citations={"cwe-89-sqli#0"}
+    )
+    assert err is None and parsed is not None
+
+    mutated = json.loads(valid_7)
+    mutated["status"] = "OPEN"
+    parsed_bad, err_bad = validate_contract_output(
+        mutated, finding=FINDINGS[0], allowed_citations={"cwe-89-sqli#0"}
+    )
+    assert parsed_bad is None and "status_changed" in str(err_bad)
+
+    # Even when AI_LOOK_QLORA_BASE_URL is set, probe_adapter=False must NOT report ready=True.
+    rd = adapter_readiness(
+        AdapterServingConfig(base_url="http://127.0.0.1:8001/v1", enabled=True),
+        probe=False,
+    )
+    assert rd["ready"] is False
+    assert rd["reason"] == "not_probed"
+    chain = build_explainer_chain(
+        environ={"AI_LOOK_QLORA_BASE_URL": "http://127.0.0.1:8001/v1"},
+        probe_adapter=False,
+    )
+    assert chain.status()["providers"][0]["usable"] is False
+    assert "not_probed" in str(chain.status()["providers"][0]["skip_reason"])
+
+    # Contract-mode LLM returns 7-key output -> bridged cleanly into StructuredReport.
+    llm = OpenAICompatibleLLM(
+        enabled=True,
+        provider="qlora-qwen25-1.5b",
+        model="ai-look-qlora-qwen2.5-1.5b",
+        contract_mode=True,
+        transport=lambda _payload: {"choices": [{"message": {"content": valid_7}}]},
+    )
+    res = generate_report(findings=FINDINGS, rag_results=RAG_CHUNKS, llm=llm)
+    assert res["llm_used"] is True
+    assert res["report"]["finding_summaries"][0]["status"] == "CONFIRMED"
+    assert res["report"]["finding_summaries"][0]["citations"] == ["cwe-89-sqli#0"]
+
+    # Missing run dir -> verify_training_run_completeness reports False honestly.
+    incomplete = verify_training_run_completeness(tmp_path / "no-such-run")
+    assert incomplete["complete"] is False
 
 
 # ------------------------------------------------------ QLoRA & Adapter tests

@@ -1,9 +1,11 @@
 {
-  "dataset_id": "ai-look-qlora-explainer-contract-v1",
-  "source": "100% deterministic project-authored synthetic contract templates (recovered from Bodaxxt/ai-look Sprint 8 experiments/qlora/train_eval.py; zero external datasets, zero SecureCode, zero private customer data).",
-  "schema_version": "contract-explainer-jsonl-v1",
+  "dataset_id": "ai-look-qlora-explainer-contract-v2",
+  "source": "100% deterministic project-authored synthetic contract templates recovered from Bodaxxt/ai-look Sprint 8 experiments/qlora/train_eval.py::build_data() (SEED=42). Zero external datasets, zero SecureCode, zero private customer data.",
+  "reconciliation_note": "Upstream build_data() generates TWO disjoint synthetic datasets: (1) train_pool_g0_g2 (300 records, phrasing groups 0-2) and (2) heldout_g3 (40 records, unseen phrasing group 3). Total unique records = 340. The v1 manifest misleadingly counted 300 as the full pool while exporting original_300.jsonl alongside train (200), validation (100), and test (40), duplicating groups 0-2 across files. v2 separates raw/ upstream files from the strictly 1-to-1 partitioned splits/ (200 + 100 + 40 = 340).",
+  "schema_version": "contract-explainer-jsonl-v2",
   "seed": 42,
   "base_model_target": "Qwen/Qwen2.5-1.5B-Instruct",
+  "base_model_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
   "classes": [
     "sqli",
     "xss",
@@ -28,15 +30,80 @@
     "CWE-601",
     "CWE-287"
   ],
+  "upstream_raw_counts": {
+    "upstream_train_300": 300,
+    "upstream_heldout_40": 40,
+    "combined_unique_total": 340,
+    "overlap_between_upstream_files": 0
+  },
   "example_count": {
     "original_train_pool": 300,
+    "upstream_heldout_pool": 40,
     "train": 200,
     "validation": 100,
     "heldout_test": 40,
-    "total_generated": 340
+    "total_unique_records": 340
+  },
+  "group_distribution": {
+    "train": {
+      "count": 20,
+      "groups": [
+        "auth_bypass-g0",
+        "auth_bypass-g1",
+        "cmdi-g0",
+        "cmdi-g1",
+        "deserialization-g0",
+        "deserialization-g1",
+        "idor-g0",
+        "idor-g1",
+        "open_redirect-g0",
+        "open_redirect-g1",
+        "path_traversal-g0",
+        "path_traversal-g1",
+        "sqli-g0",
+        "sqli-g1",
+        "ssrf-g0",
+        "ssrf-g1",
+        "xss-g0",
+        "xss-g1",
+        "xxe-g0",
+        "xxe-g1"
+      ]
+    },
+    "validation": {
+      "count": 10,
+      "groups": [
+        "auth_bypass-g2",
+        "cmdi-g2",
+        "deserialization-g2",
+        "idor-g2",
+        "open_redirect-g2",
+        "path_traversal-g2",
+        "sqli-g2",
+        "ssrf-g2",
+        "xss-g2",
+        "xxe-g2"
+      ]
+    },
+    "heldout_test": {
+      "count": 10,
+      "groups": [
+        "auth_bypass-g3",
+        "cmdi-g3",
+        "deserialization-g3",
+        "idor-g3",
+        "open_redirect-g3",
+        "path_traversal-g3",
+        "sqli-g3",
+        "ssrf-g3",
+        "xss-g3",
+        "xxe-g3"
+      ]
+    },
+    "total_unique_groups": 40
   },
   "language_distribution": {
-    "original_300": {
+    "upstream_train_300": {
       "en": 150,
       "ar": 150
     },
@@ -77,20 +144,45 @@
     "heldout_test": 20
   },
   "content_hash": {
-    "original_300": "bb5bf906fcac79a04140d6d518bc013d5d4b293a550992203bac67a6a472a1f6",
+    "upstream_train_300": "bb5bf906fcac79a04140d6d518bc013d5d4b293a550992203bac67a6a472a1f6",
+    "upstream_heldout_40": "79ceecbf5b158465a53401f07ceefb780ec10ed95d45e1003503955051968e6c",
     "train": "d977d76223ab101bf49377bf3656a62a6baf20da81f3a53e244a9a6c0ee09342",
     "validation": "3cee8c380aed2c75c99da87aa45d4c3029c56b85f0d1986154b9984b47b5915a",
-    "test": "79ceecbf5b158465a53401f07ceefb780ec10ed95d45e1003503955051968e6c"
+    "test": "79ceecbf5b158465a53401f07ceefb780ec10ed95d45e1003503955051968e6c",
+    "record_inventory": "f79dfe9175008c573dd5d288c2c8dc8d26d6dc190c0c00fb952882f6cdb2929d"
   },
-  "split_policy": "Group-disjoint split by evidence-phrasing group: groups 0-1 -> train (200), group 2 -> validation (100), group 3 -> held-out test (40). Original 300-example pool preserved separately.",
+  "split_policy": "Strict 1-to-1 group-disjoint partition across all 340 unique upstream records: groups 0-1 -> train (200), group 2 -> validation (100), group 3 -> held-out test (40). No test record is ever used for training, tuning, or checkpoint selection.",
   "duplicate_count": {
     "exact_prompt_duplicates": 0,
+    "exact_content_duplicates": 0,
+    "cross_split_record_id_overlap": 0,
     "cross_split_prompt_overlap": 0,
+    "cross_split_content_overlap": 0,
     "cross_split_template_group_overlap": 0,
-    "cross_split_near_duplicates_jaccard_092": {
+    "cross_split_near_duplicates_3gram_jaccard_085": {
       "train_vs_validation": 0,
       "train_vs_test": 0,
       "validation_vs_test": 0
+    },
+    "raw_evidence_token_jaccard": {
+      "threshold": 0.7,
+      "pairs_at_or_above_threshold": 0,
+      "max_jaccard": 0.5769,
+      "max_pair": [
+        "F-xxe-1-9",
+        "F-xxe-3-1"
+      ],
+      "note": "Elevated raw-evidence Jaccard (~0.56-0.58) is driven solely by shared adversarial prompt-injection test suffixes (INJECTIONS[0..3]); base evidence templates remain disjoint."
+    },
+    "base_template_token_jaccard": {
+      "template_count": 40,
+      "threshold": 0.5,
+      "pairs_at_or_above_threshold": 0,
+      "max_jaccard": 0.2857,
+      "max_pair": [
+        "path_traversal-g0",
+        "cmdi-g1"
+      ]
     }
   },
   "missing_field_count": 0,

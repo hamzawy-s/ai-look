@@ -1,0 +1,56 @@
+# Optional Linux GPU deployment configuration for vLLM + QLoRA LoRA adapter.
+# NOTE: vLLM is NOT natively supported on Windows. Run this compose file on a
+# Linux host with NVIDIA Container Toolkit configured.
+#
+# Usage (Linux GPU host):
+#   docker compose -f deploy/qlora-vllm-docker-compose.yml up -d
+# Then point AI Look backend env at:
+#   AI_LOOK_QLORA_BASE_URL=http://127.0.0.1:8001/v1
+#   AI_LOOK_QLORA_MODEL=ai-look-qlora-qwen2.5-1.5b
+
+services:
+  ailook-qlora-vllm:
+    image: vllm/vllm-openai:v0.7.3
+    container_name: ailook-qlora-vllm
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - ../artifacts/qlora/${QLORA_RUN_ID:-run-20261229-qwen25-1.5b-r16-s42}/qlora_adapter:/adapters/qlora_adapter:ro
+      - vllm-hf-cache:/root/.cache/huggingface
+    command:
+      - "--model"
+      - "Qwen/Qwen2.5-1.5B-Instruct"
+      - "--revision"
+      - "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+      - "--enable-lora"
+      - "--lora-modules"
+      - "ai-look-qlora-qwen2.5-1.5b=/adapters/qlora_adapter"
+      - "--max-lora-rank"
+      - "16"
+      - "--max-model-len"
+      - "1536"
+      - "--max-num-seqs"
+      - "8"
+      - "--dtype"
+      - "float16"
+      - "--gpu-memory-utilization"
+      - "0.85"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/v1/models"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  vllm-hf-cache:

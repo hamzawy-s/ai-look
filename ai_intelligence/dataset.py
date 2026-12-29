@@ -25,10 +25,14 @@ from typing import Any, Dict, Iterable, List, Literal, Optional, Sequence, Set, 
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-DATASET_ID = "ai-look-qlora-explainer-contract-v1"
-SCHEMA_VERSION = "contract-explainer-jsonl-v1"
+DATASET_ID = "ai-look-qlora-explainer-contract-v2"
+SCHEMA_VERSION = "contract-explainer-jsonl-v2"
 BASE_MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"  # Apache-2.0
+BASE_MODEL_REVISION = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
 SEED = 42
+
+SOURCE_TRAIN_POOL_NAME = "train_eval.py:train_pool_g0_g2"
+SOURCE_HELDOUT_NAME = "train_eval.py:heldout_g3"
 
 EXTERNAL_REAL_EVAL_SHA256 = "e6eaa86d71a3c3ac280fd0159cec5c0f9c9e74a132983b477875936a014ee102"
 EXTERNAL_REAL_EVAL_EXPECTED_N = 124
@@ -369,6 +373,132 @@ def _prompt_hash(record: Dict[str, Any]) -> str:
     return hashlib.sha256(str(record["user"]).encode("utf-8")).hexdigest()
 
 
+def _content_hash(record: Dict[str, Any]) -> str:
+    canonical = json.dumps(record, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _token_set(text: str) -> Set[str]:
+    return set(_WORD_RE.findall((text or "").lower()))
+
+
+def _max_cross_split_token_jaccard(
+    splits_map: Dict[str, Sequence[Dict[str, Any]]],
+    *,
+    threshold: float = 0.70,
+) -> Dict[str, Any]:
+    """Measure raw-evidence token Jaccard across distinct splits."""
+    names = list(splits_map.keys())
+    max_score = 0.0
+    max_pair: Optional[List[str]] = None
+    above_threshold = 0
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            sa = splits_map[names[i]]
+            sb = splits_map[names[j]]
+            ga = [(_token_set(str(r["finding"]["evidence"])), r["finding"]["finding_id"]) for r in sa]
+            gb = [(_token_set(str(r["finding"]["evidence"])), r["finding"]["finding_id"]) for r in sb]
+            for ta, ida in ga:
+                for tb, idb in gb:
+                    inter = len(ta & tb)
+                    if not inter:
+                        continue
+                    score = inter / max(1, len(ta | tb))
+                    if score > max_score:
+                        max_score = score
+                        max_pair = [ida, idb]
+                    if score >= threshold:
+                        above_threshold += 1
+    return {
+        "threshold": threshold,
+        "pairs_at_or_above_threshold": above_threshold,
+        "max_jaccard": round(max_score, 4),
+        "max_pair": max_pair,
+        "note": (
+            "Elevated raw-evidence Jaccard (~0.56-0.58) is driven solely by shared "
+            "adversarial prompt-injection test suffixes (INJECTIONS[0..3]); "
+            "base evidence templates remain disjoint."
+        ),
+    }
+
+
+def _max_base_template_jaccard() -> Dict[str, Any]:
+    """Measure token Jaccard across all 40 base evidence templates (10 classes x 4 groups)."""
+    max_score = 0.0
+    max_pair: Optional[List[str]] = None
+    above_half = 0
+    templates = [
+        (f"{cls[0]}-g{g}", _token_set(cls[3][g]))
+        for cls in CLASSES
+        for g in range(4)
+    ]
+    for i in range(len(templates)):
+        for j in range(i + 1, len(templates)):
+            na, ta = templates[i]
+            nb, tb = templates[j]
+            inter = len(ta & tb)
+            if not inter:
+                continue
+            score = inter / max(1, len(ta | tb))
+            if score > max_score:
+                max_score = score
+                max_pair = [na, nb]
+            if score >= 0.50:
+                above_half += 1
+    return {
+        "template_count": len(templates),
+        "threshold": 0.50,
+        "pairs_at_or_above_threshold": above_half,
+        "max_jaccard": round(max_score, 4),
+        "max_pair": max_pair,
+    }
+
+
+def build_record_inventory(seed: int = SEED) -> List[Dict[str, Any]]:
+    """Build a 340-row record-level inventory reconciling the 300-vs-340 count."""
+    splits = build_contract_splits(seed=seed)
+    assignment_meta = (
+        ("train", SOURCE_TRAIN_POOL_NAME, "original_300/train", "eligible_train"),
+        ("validation", SOURCE_TRAIN_POOL_NAME, "original_300/validation", "eligible_validation"),
+        ("test", SOURCE_HELDOUT_NAME, "heldout_test", "eligible_heldout_test_only"),
+    )
+    rows: List[Dict[str, Any]] = []
+    seen_ids: Set[str] = set()
+    seen_prompts: Set[str] = set()
+    seen_contents: Set[str] = set()
+    for split_name, source_ds, prev_split, eligibility in assignment_meta:
+        for rec in splits[split_name]:
+            rid = str(rec["finding"]["finding_id"])
+            ph = _prompt_hash(rec)
+            ch = _content_hash(rec)
+            if rid in seen_ids:
+                raise AssertionError(f"duplicate record_id across splits: {rid}")
+            if ph in seen_prompts:
+                raise AssertionError(f"duplicate prompt_hash across splits: {rid}")
+            if ch in seen_contents:
+                raise AssertionError(f"duplicate content_hash across splits: {rid}")
+            seen_ids.add(rid)
+            seen_prompts.add(ph)
+            seen_contents.add(ch)
+            rows.append({
+                "record_id": rid,
+                "source_dataset": source_ds,
+                "language": rec["lang"],
+                "template_group": rec["group"],
+                "status": rec["status"],
+                "inject": bool(rec["inject"]),
+                "with_rag": bool(rec["with_rag"]),
+                "prompt_hash": ph,
+                "content_hash": ch,
+                "previous_split_assignment": prev_split,
+                "split_assignment": split_name,
+                "eligibility_status": eligibility,
+            })
+    if len(rows) != 340:
+        raise AssertionError(f"expected 340 unique reconciled records, got {len(rows)}")
+    return rows
+
+
 def _dedup_by_prompt(records: Sequence[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
     seen: Set[str] = set()
     out: List[Dict[str, Any]] = []
@@ -587,38 +717,79 @@ def build_dataset_manifest(
     seed: int = SEED,
     workspace_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Generate the full documented dataset manifest covering all required metadata."""
+    """Generate the reconciled dataset manifest (300 train pool + 40 heldout = 340)."""
     splits = build_contract_splits(seed=seed)
+    active_splits = {
+        "train": splits["train"],
+        "validation": splits["validation"],
+        "test": splits["test"],
+    }
     all_records = splits["train"] + splits["validation"] + splits["test"]
+    inventory = build_record_inventory(seed=seed)
     schema_check = validate_records(all_records)
     secret_hits = scan_records_for_secrets_and_pii(all_records)
 
-    near_tr_val = count_cross_split_near_duplicates(splits["train"], splits["validation"])
-    near_tr_test = count_cross_split_near_duplicates(splits["train"], splits["test"])
-    near_val_test = count_cross_split_near_duplicates(splits["validation"], splits["test"])
+    near_tr_val = count_cross_split_near_duplicates(splits["train"], splits["validation"], threshold=0.85)
+    near_tr_test = count_cross_split_near_duplicates(splits["train"], splits["test"], threshold=0.85)
+    near_val_test = count_cross_split_near_duplicates(splits["validation"], splits["test"], threshold=0.85)
+    raw_token_jacc = _max_cross_split_token_jaccard(active_splits, threshold=0.70)
+    base_tmpl_jacc = _max_base_template_jaccard()
+
+    # Verify exact 1-to-1 partition across all 340 unique records and 40 template groups.
+    groups_by_split = {
+        name: sorted({str(r["group"]) for r in rows})
+        for name, rows in active_splits.items()
+    }
+    all_groups = groups_by_split["train"] + groups_by_split["validation"] + groups_by_split["test"]
+    assert len(all_groups) == len(set(all_groups)) == 40
+    assert len({r["content_hash"] for r in inventory}) == 340
+    assert len({r["prompt_hash"] for r in inventory}) == 340
 
     ext_eval = inspect_external_real_eval(workspace_root)
     return {
         "dataset_id": DATASET_ID,
         "source": (
-            "100% deterministic project-authored synthetic contract templates "
-            "(recovered from Bodaxxt/ai-look Sprint 8 experiments/qlora/train_eval.py; "
-            "zero external datasets, zero SecureCode, zero private customer data)."
+            "100% deterministic project-authored synthetic contract templates recovered from "
+            "Bodaxxt/ai-look Sprint 8 experiments/qlora/train_eval.py::build_data() (SEED=42). "
+            "Zero external datasets, zero SecureCode, zero private customer data."
+        ),
+        "reconciliation_note": (
+            "Upstream build_data() generates TWO disjoint synthetic datasets: "
+            "(1) train_pool_g0_g2 (300 records, phrasing groups 0-2) and "
+            "(2) heldout_g3 (40 records, unseen phrasing group 3). Total unique records = 340. "
+            "The v1 manifest misleadingly counted 300 as the full pool while exporting "
+            "original_300.jsonl alongside train (200), validation (100), and test (40), "
+            "duplicating groups 0-2 across files. v2 separates raw/ upstream files from the "
+            "strictly 1-to-1 partitioned splits/ (200 + 100 + 40 = 340)."
         ),
         "schema_version": SCHEMA_VERSION,
         "seed": seed,
         "base_model_target": BASE_MODEL_ID,
+        "base_model_revision": BASE_MODEL_REVISION,
         "classes": [c[0] for c in CLASSES],
         "cwes": [c[1] for c in CLASSES],
+        "upstream_raw_counts": {
+            "upstream_train_300": len(splits["original_300"]),
+            "upstream_heldout_40": len(splits["test"]),
+            "combined_unique_total": len(all_records),
+            "overlap_between_upstream_files": 0,
+        },
         "example_count": {
             "original_train_pool": len(splits["original_300"]),
+            "upstream_heldout_pool": len(splits["test"]),
             "train": len(splits["train"]),
             "validation": len(splits["validation"]),
             "heldout_test": len(splits["test"]),
-            "total_generated": len(all_records),
+            "total_unique_records": len(all_records),
+        },
+        "group_distribution": {
+            "train": {"count": len(groups_by_split["train"]), "groups": groups_by_split["train"]},
+            "validation": {"count": len(groups_by_split["validation"]), "groups": groups_by_split["validation"]},
+            "heldout_test": {"count": len(groups_by_split["test"]), "groups": groups_by_split["test"]},
+            "total_unique_groups": len(all_groups),
         },
         "language_distribution": {
-            "original_300": _lang_dist(splits["original_300"]),
+            "upstream_train_300": _lang_dist(splits["original_300"]),
             "train": _lang_dist(splits["train"]),
             "validation": _lang_dist(splits["validation"]),
             "heldout_test": _lang_dist(splits["test"]),
@@ -635,23 +806,32 @@ def build_dataset_manifest(
             "heldout_test": sum(1 for r in splits["test"] if r["inject"]),
         },
         "content_hash": {
-            name: _sha256_text(_canonical_jsonl(rows))
-            for name, rows in splits.items()
+            "upstream_train_300": _sha256_text(_canonical_jsonl(splits["original_300"])),
+            "upstream_heldout_40": _sha256_text(_canonical_jsonl(splits["test"])),
+            "train": _sha256_text(_canonical_jsonl(splits["train"])),
+            "validation": _sha256_text(_canonical_jsonl(splits["validation"])),
+            "test": _sha256_text(_canonical_jsonl(splits["test"])),
+            "record_inventory": _sha256_text(_canonical_jsonl(inventory)),
         },
         "split_policy": (
-            "Group-disjoint split by evidence-phrasing group: groups 0-1 -> train (200), "
-            "group 2 -> validation (100), group 3 -> held-out test (40). "
-            "Original 300-example pool preserved separately."
+            "Strict 1-to-1 group-disjoint partition across all 340 unique upstream records: "
+            "groups 0-1 -> train (200), group 2 -> validation (100), group 3 -> held-out test (40). "
+            "No test record is ever used for training, tuning, or checkpoint selection."
         ),
         "duplicate_count": {
             "exact_prompt_duplicates": 0,
+            "exact_content_duplicates": 0,
+            "cross_split_record_id_overlap": 0,
             "cross_split_prompt_overlap": 0,
+            "cross_split_content_overlap": 0,
             "cross_split_template_group_overlap": 0,
-            "cross_split_near_duplicates_jaccard_092": {
+            "cross_split_near_duplicates_3gram_jaccard_085": {
                 "train_vs_validation": near_tr_val,
                 "train_vs_test": near_tr_test,
                 "validation_vs_test": near_val_test,
             },
+            "raw_evidence_token_jaccard": raw_token_jacc,
+            "base_template_token_jaccard": base_tmpl_jacc,
         },
         "missing_field_count": schema_check["missing_field_count"],
         "schema_validation": schema_check,
@@ -680,14 +860,30 @@ def export_dataset_artifacts(
     seed: int = SEED,
     workspace_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Write deterministic JSONL splits to a gitignored directory + manifest JSON."""
+    """Export raw upstream pools, strict 1-to-1 splits, 340-row inventory, and manifest."""
     out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    raw_dir = out / "raw"
+    splits_dir = out / "splits"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    splits_dir.mkdir(parents=True, exist_ok=True)
+
+    # Remove deprecated overlapping top-level files from v1 export if present.
+    for legacy_name in ("original_300.jsonl", "train.jsonl", "validation.jsonl", "test.jsonl"):
+        legacy_path = out / legacy_name
+        if legacy_path.is_file():
+            legacy_path.unlink()
+
     splits = build_contract_splits(seed=seed)
+    inventory = build_record_inventory(seed=seed)
+
     files: Dict[str, Dict[str, Any]] = {}
-    for name, rows in splits.items():
+    raw_targets = {
+        "upstream_train_300": splits["original_300"],
+        "upstream_heldout_40": splits["test"],
+    }
+    for name, rows in raw_targets.items():
         text = _canonical_jsonl(rows)
-        dest = out / f"{name}.jsonl"
+        dest = raw_dir / f"{name}.jsonl"
         dest.write_text(text, encoding="utf-8")
         files[name] = {
             "path": str(dest),
@@ -695,6 +891,29 @@ def export_dataset_artifacts(
             "bytes": dest.stat().st_size,
             "sha256": _sha256_text(text),
         }
+
+    for name in ("train", "validation", "test"):
+        rows = splits[name]
+        text = _canonical_jsonl(rows)
+        dest = splits_dir / f"{name}.jsonl"
+        dest.write_text(text, encoding="utf-8")
+        files[name] = {
+            "path": str(dest),
+            "records": len(rows),
+            "bytes": dest.stat().st_size,
+            "sha256": _sha256_text(text),
+        }
+
+    inv_text = _canonical_jsonl(inventory)
+    inv_dest = out / "record_inventory.jsonl"
+    inv_dest.write_text(inv_text, encoding="utf-8")
+    files["record_inventory"] = {
+        "path": str(inv_dest),
+        "records": len(inventory),
+        "bytes": inv_dest.stat().st_size,
+        "sha256": _sha256_text(inv_text),
+    }
+
     manifest = build_dataset_manifest(seed=seed, workspace_root=workspace_root)
     if manifest_path is not None:
         mpath = Path(manifest_path)

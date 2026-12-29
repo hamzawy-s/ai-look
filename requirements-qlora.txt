@@ -1,13 +1,16 @@
-# Optional GPU fine-tuning dependencies for ai_intelligence/qlora_pipeline.py
-# Keep separate from runtime requirements.txt / requirements-api.txt so standard
-# Python 3.10.11 web/core installations remain lightweight and stdlib-runtime.
+# Optional GPU fine-tuning & serving dependencies for ai_intelligence/qlora_pipeline.py
+# Install ONLY inside an isolated training venv (e.g. D:\AI Look\.venv-qlora) — NEVER
+# modify the project's primary CPU-only .venv or global Python 3.10.11 installation.
 #
 # Target base model: Qwen/Qwen2.5-1.5B-Instruct (Apache-2.0)
-# Tested Kaggle Linux/CUDA stack reference (historical Sprint 8/hardening):
-torch>=2.4.0
+#   Verified HF revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+#
+# Install CUDA PyTorch first:
+#   pip install torch==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu124
+torch==2.6.0+cu124
 transformers==4.53.3
 peft==0.16.0
 accelerate==1.8.1
 bitsandbytes==0.48.2
-trl==0.19.1
 safetensors>=0.4.5
+trl==0.19.1

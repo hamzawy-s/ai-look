@@ -243,11 +243,11 @@ export function BenchmarkCenterPage() {
             AI Explainer &amp; Hybrid RAG Contract Benchmark
           </h2>
           <StatusPill
-            label={explainer ? `DATASET n=${explainer.evaluation_records}` : 'UNAVAILABLE'}
-            tone={explainer ? 'violet' : 'slate'}
+            label={explainer?.variants && explainer?.rag_retrieval_benchmark ? `DATASET n=${explainer.evaluation_records}` : 'UNAVAILABLE'}
+            tone={explainer?.variants && explainer?.rag_retrieval_benchmark ? 'violet' : 'slate'}
           />
         </div>
-        {explainer ? (
+        {explainer?.variants && explainer?.rag_retrieval_benchmark ? (
           <div className="space-y-3 text-xs">
             <p className="text-[var(--text-secondary)]">{explainer.disclaimer}</p>
             <div className="overflow-x-auto">

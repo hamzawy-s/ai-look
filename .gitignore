@@ -1,5 +1,6 @@
 # Python environments and bytecode
 .venv/
+.venv-qlora/
 venv/
 env/
 __pycache__/
@@ -57,3 +58,4 @@ models/*.json
 *.pth
 *.bin
 training_log*.jsonl
+deploy/*.env

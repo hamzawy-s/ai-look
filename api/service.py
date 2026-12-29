@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import secrets
 import uuid
 from dataclasses import asdict
@@ -1451,6 +1452,8 @@ class AILookApplicationService:
             else None
         )
 
+        qlora_url_configured = bool((os.environ.get("AI_LOOK_QLORA_BASE_URL") or "").strip())
+
         # Run in worker thread so sync httpx calls never block the FastAPI event loop.
         def _run() -> Dict[str, Any]:
             return generate_validated_report(
@@ -1462,7 +1465,7 @@ class AILookApplicationService:
                 enricher=enricher,
                 batch_size=batch_size,
                 project_id=req.project_id,
-                probe_adapter=False,
+                probe_adapter=(effective_use_llm and qlora_url_configured),
                 extra_slots=extra_slots,
             )
 

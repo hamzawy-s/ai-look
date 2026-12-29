@@ -404,6 +404,7 @@ def _slot_from_profile(
         provider=profile.name,
         extra_payload=dict(profile.extra_payload),
         transport=transport,
+        contract_mode=(profile.name == QLORA_PROFILE),
     )
     return ProviderSlot(profile.name, llm, breaker=breaker or CircuitBreaker())
 
@@ -429,10 +430,8 @@ def build_explainer_chain(
     if batch_size is not None:
         cfg = _dc_replace(cfg, batch_size=min(max(int(batch_size), 1), 64))
     readiness = adapter_readiness(cfg, environ=env, probe=probe_adapter)
-    if readiness["ready"] or (
-        not probe_adapter and cfg.enabled and cfg.base_url
-        and cfg.adapter_weights_present() is not False
-    ):
+    # Never claim QLoRA readiness without a real /models probe confirming the model is served.
+    if readiness["ready"]:
         profile = resolve_profile(QLORA_PROFILE, env)
         slots.append(_slot_from_profile(
             profile, environ=env, trust_env=trust_env, proxy=proxy,

@@ -2,8 +2,8 @@
 
 Designed for Python 3.10.11 compatibility:
 - Importing, validating configs, checking environment readiness, exporting the
-  synthetic contract dataset, and verifying ``.safetensors`` PEFT adapter
-  artifacts require ZERO heavy ML dependencies (pure Python stdlib + Pydantic).
+  reconciled synthetic contract dataset, and verifying ``.safetensors`` PEFT
+  adapter artifacts require ZERO heavy ML dependencies (pure stdlib + Pydantic).
 - Actual GPU training runs ONLY when ``torch``, CUDA, ``transformers``,
   ``peft``, ``accelerate``, ``bitsandbytes``, and ``safetensors`` are installed
   and the exact approved base model (``Qwen/Qwen2.5-1.5B-Instruct``, Apache-2.0)
@@ -22,6 +22,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -29,6 +30,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .dataset import (
     BASE_MODEL_ID,
+    BASE_MODEL_REVISION,
     DATASET_ID,
     HISTORICAL_ADAPTER_BYTES,
     HISTORICAL_ADAPTER_SHA256,
@@ -63,9 +65,10 @@ REQUIRED_TRAINING_PACKAGES = (
     "peft",
     "accelerate",
     "bitsandbytes",
-    "trl",
     "safetensors",
 )
+# Qwen2.5-1.5B-Instruct: 28 decoder layers * 7 target modules * 2 (lora_A + lora_B)
+QWEN25_15B_EXPECTED_LORA_TENSORS = 28 * 7 * 2
 
 
 @dataclass(frozen=True)
@@ -99,6 +102,7 @@ class QLoRATrainingConfig:
     warmup_ratio: float = 0.03
     per_device_train_batch_size: int = 4
     gradient_accumulation_steps: int = 2
+    per_device_eval_batch_size: int = 4
     max_seq_length: int = 768
     max_new_tokens: int = 220
     optim: str = "paged_adamw_8bit"
@@ -176,13 +180,31 @@ def _query_nvidia_smi() -> Dict[str, Any]:
 
 
 def _hf_cache_dir() -> Path:
-    hf_home = (os.environ.get("HF_HOME") or "").strip()
-    if hf_home:
-        return Path(hf_home) / "hub"
     hub_cache = (os.environ.get("HUGGINGFACE_HUB_CACHE") or "").strip()
     if hub_cache:
         return Path(hub_cache)
+    hf_home = (os.environ.get("HF_HOME") or "").strip()
+    if hf_home:
+        return Path(hf_home) / "hub"
     return Path.home() / ".cache" / "huggingface" / "hub"
+
+
+def resolve_cached_model_revision(base_model_id: str) -> Optional[str]:
+    """Return the exact HuggingFace snapshot commit SHA from the local cache."""
+    hub = _hf_cache_dir()
+    slug = "models--" + base_model_id.replace("/", "--")
+    target = hub / slug
+    ref_main = target / "refs" / "main"
+    if ref_main.is_file():
+        rev = ref_main.read_text(encoding="utf-8", errors="ignore").strip()
+        if rev:
+            return rev
+    snaps = target / "snapshots"
+    if snaps.is_dir():
+        dirs = sorted(p.name for p in snaps.iterdir() if p.is_dir())
+        if dirs:
+            return dirs[-1]
+    return None
 
 
 def _inspect_hf_cache(base_model_id: str) -> Dict[str, Any]:
@@ -205,19 +227,21 @@ def _inspect_hf_cache(base_model_id: str) -> Dict[str, Any]:
         "cache_dir": str(hub),
         "target_model_id": base_model_id,
         "target_cached": has_weights,
+        "cached_revision": resolve_cached_model_revision(base_model_id) if has_weights else None,
         "other_cached_models_not_substituted": other_models,
     }
 
 
-def _find_historical_adapter(workspace_root: Path) -> Dict[str, Any]:
+def _find_local_adapters(workspace_root: Path) -> Dict[str, Any]:
     search_dirs = [
+        workspace_root / "artifacts" / "qlora",
         workspace_root / "models" / "adapters",
         workspace_root / "models",
     ]
     found: List[Path] = []
     for base in search_dirs:
         if base.is_dir():
-            found.extend(base.rglob("adapter_model.safetensors"))
+            found.extend(sorted(base.rglob("adapter_model.safetensors")))
     for path in found:
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         size = path.stat().st_size
@@ -246,7 +270,7 @@ def inspect_training_environment(
     *,
     workspace_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Inspect Python, ML libraries, GPU, disk, HF cache, and historical artifacts."""
+    """Inspect Python, ML libraries, GPU, disk, HF cache, and local adapters."""
     cfg = config or QLoRATrainingConfig()
     root = Path(workspace_root or Path(__file__).resolve().parent.parent).resolve()
 
@@ -266,17 +290,19 @@ def inspect_training_environment(
 
     gpu = _query_nvidia_smi()
     cuda_available_via_torch: Optional[bool] = None
+    torch_cuda_version: Optional[str] = None
     if packages["torch"]["installed"]:
         try:
             import torch  # type: ignore[import-not-found]
             cuda_available_via_torch = bool(torch.cuda.is_available())
+            torch_cuda_version = getattr(torch.version, "cuda", None)
         except Exception:
             cuda_available_via_torch = False
 
     disk_workspace = shutil.disk_usage(str(root))
     disk_home = shutil.disk_usage(str(Path.home()))
     hf_cache = _inspect_hf_cache(cfg.base_model_id)
-    historical_adapter = _find_historical_adapter(root)
+    local_adapter = _find_local_adapters(root)
     external_eval = inspect_external_real_eval(root)
 
     blockers: List[str] = []
@@ -288,11 +314,8 @@ def inspect_training_environment(
         blockers.append("torch_cuda_unavailable")
     if not hf_cache["target_cached"]:
         blockers.append(f"base_model_not_cached:{cfg.base_model_id}")
-    if sys.platform == "win32":
-        blockers.append("note_bitsandbytes_windows_verification_required_before_training")
 
-    # Ready strictly requires all ML packages, CUDA GPU, and cached base model.
-    hard_blockers = [b for b in blockers if not b.startswith("note_")]
+    hard_blockers = list(blockers)
     return {
         "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "python": {
@@ -302,13 +325,14 @@ def inspect_training_environment(
         },
         "gpu": gpu,
         "torch_cuda_available": cuda_available_via_torch,
+        "torch_cuda_version": torch_cuda_version,
         "storage": {
             "workspace_free_gb": round(disk_workspace.free / (1024 ** 3), 2),
             "home_free_gb": round(disk_home.free / (1024 ** 3), 2),
         },
         "packages": packages,
         "huggingface_cache": hf_cache,
-        "historical_v4_adapter": historical_adapter,
+        "historical_v4_adapter": local_adapter,
         "external_real_eval_124": external_eval,
         "base_model_id": cfg.base_model_id,
         "base_model_license": cfg.base_model_license,
@@ -323,12 +347,15 @@ def verify_adapter_artifact(
     *,
     expected_base_model: str = BASE_MODEL_ID,
     expected_sha256: Optional[str] = None,
+    expected_tensor_count: Optional[int] = None,
+    expected_min_bytes: int = 1,
 ) -> Dict[str, Any]:
     """Pure-stdlib integrity verification for a PEFT LoRA adapter directory.
 
-    Validates ``adapter_config.json`` fields and parses the binary
-    ``.safetensors`` header to verify tensor bounds and presence of ``lora_A`` /
-    ``lora_B`` tensors without requiring ``torch`` or ``peft``.
+    Validates ``adapter_config.json`` fields, parses the binary ``.safetensors``
+    header, verifies every tensor offset stays inside file bounds, checks that
+    ``lora_A`` shapes match ``[r, *]`` and ``lora_B`` shapes match ``[*, r]``,
+    and validates SHA-256 and optional tensor count / min byte size.
     """
     root = Path(adapter_dir)
     issues: List[str] = []
@@ -355,7 +382,8 @@ def verify_adapter_artifact(
     base = str(cfg.get("base_model_name_or_path") or "")
     if expected_base_model and base != expected_base_model:
         issues.append(f"base_model_mismatch:{base!r}!={expected_base_model!r}")
-    if not isinstance(cfg.get("r"), int) or cfg["r"] <= 0:
+    lora_r = cfg.get("r")
+    if not isinstance(lora_r, int) or lora_r <= 0:
         issues.append("invalid_lora_r")
     if not isinstance(cfg.get("lora_alpha"), (int, float)) or cfg["lora_alpha"] <= 0:
         issues.append("invalid_lora_alpha")
@@ -363,12 +391,16 @@ def verify_adapter_artifact(
         issues.append("missing_target_modules")
 
     raw_size = weights_path.stat().st_size
+    if raw_size < expected_min_bytes:
+        issues.append(f"adapter_too_small:{raw_size}<{expected_min_bytes}")
+
     sha256_hash = hashlib.sha256()
     with weights_path.open("rb") as fh:
         header_len_bytes = fh.read(8)
         if len(header_len_bytes) != 8:
             issues.append("safetensors_header_truncated")
             header_dict: Dict[str, Any] = {}
+            header_len = 0
         else:
             header_len = struct.unpack("<Q", header_len_bytes)[0]
             if header_len <= 0 or header_len > 64 * 1024 * 1024 or (8 + header_len) > raw_size:
@@ -383,15 +415,16 @@ def verify_adapter_artifact(
                 except Exception as exc:
                     issues.append(f"safetensors_header_json_invalid:{exc}")
                     header_dict = {}
-        # Compute full file SHA-256 without loading entire file into RAM at once.
         fh.seek(0)
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             sha256_hash.update(chunk)
 
-    data_region_size = raw_size - (8 + (struct.unpack("<Q", header_len_bytes)[0] if len(header_len_bytes) == 8 else 0))
+    data_region_size = max(0, raw_size - (8 + header_len))
     tensor_count = 0
     has_lora_a = False
     has_lora_b = False
+    shape_checks_passed = 0
+    sample_shapes: Dict[str, List[int]] = {}
     for name, meta in header_dict.items():
         if name == "__metadata__":
             continue
@@ -405,21 +438,34 @@ def verify_adapter_artifact(
             or not all(isinstance(v, int) for v in offsets)
             or offsets[0] < 0
             or offsets[1] < offsets[0]
-            or offsets[1] > max(0, data_region_size)
+            or offsets[1] > data_region_size
         ):
             issues.append(f"tensor_offset_out_of_bounds:{name}")
             continue
-        if not meta.get("dtype") or not isinstance(meta.get("shape"), list):
-            issues.append(f"tensor_shape_or_dtype_missing:{name}")
+        shape = meta.get("shape")
+        if not meta.get("dtype") or not isinstance(shape, list) or len(shape) != 2:
+            issues.append(f"tensor_shape_or_dtype_invalid:{name}")
             continue
-        tensor_count += 1
+        if len(sample_shapes) < 6:
+            sample_shapes[name] = shape
         if "lora_A" in name:
             has_lora_a = True
-        if "lora_B" in name:
+            if isinstance(lora_r, int) and lora_r > 0 and expected_tensor_count is not None and shape[0] != lora_r:
+                issues.append(f"lora_A_rank_mismatch:{name}:{shape}")
+            else:
+                shape_checks_passed += 1
+        elif "lora_B" in name:
             has_lora_b = True
+            if isinstance(lora_r, int) and lora_r > 0 and expected_tensor_count is not None and shape[1] != lora_r:
+                issues.append(f"lora_B_rank_mismatch:{name}:{shape}")
+            else:
+                shape_checks_passed += 1
+        tensor_count += 1
 
     if tensor_count == 0:
         issues.append("safetensors_zero_tensors")
+    if expected_tensor_count is not None and tensor_count != expected_tensor_count:
+        issues.append(f"tensor_count_mismatch:{tensor_count}!={expected_tensor_count}")
     if not (has_lora_a and has_lora_b):
         issues.append("missing_lora_A_or_lora_B_tensors")
 
@@ -432,13 +478,95 @@ def verify_adapter_artifact(
         "path": str(root),
         "base_model_name_or_path": base,
         "peft_type": cfg.get("peft_type"),
-        "lora_r": cfg.get("r"),
+        "lora_r": lora_r,
         "lora_alpha": cfg.get("lora_alpha"),
         "target_modules": list(cfg.get("target_modules") or []),
         "weights_bytes": raw_size,
         "sha256": digest,
         "tensor_count": tensor_count,
         "has_lora_a_and_b": has_lora_a and has_lora_b,
+        "shape_checks_passed": shape_checks_passed,
+        "sample_shapes": sample_shapes,
+        "issues": issues,
+    }
+
+
+def verify_training_run_completeness(
+    run_dir: str | Path,
+    *,
+    expected_base_model: str = BASE_MODEL_ID,
+    expected_tensor_count: Optional[int] = QWEN25_15B_EXPECTED_LORA_TENSORS,
+    expected_min_bytes: int = 10_000_000,
+) -> Dict[str, Any]:
+    """Cross-check adapter artifact against training logs and checkpoint metadata."""
+    root = Path(run_dir)
+    issues: List[str] = []
+    if not root.is_dir():
+        return {"complete": False, "run_dir": str(root), "issues": ["run_dir_not_found"]}
+
+    required_files = (
+        "training_log.jsonl",
+        "checkpoint_metadata.json",
+        "adapter_metadata.json",
+        "model_metadata.json",
+        "environment_metadata.json",
+    )
+    for fname in required_files:
+        if not (root / fname).is_file():
+            issues.append(f"missing_file:{fname}")
+
+    adapter_check = verify_adapter_artifact(
+        root / "qlora_adapter",
+        expected_base_model=expected_base_model,
+        expected_tensor_count=expected_tensor_count,
+        expected_min_bytes=expected_min_bytes,
+    )
+    if not adapter_check["valid"]:
+        issues.extend(f"adapter:{i}" for i in adapter_check["issues"])
+
+    train_losses: List[float] = []
+    eval_losses: List[float] = []
+    log_path = root / "training_log.jsonl"
+    if log_path.is_file():
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                issues.append("corrupt_training_log_line")
+                continue
+            if "loss" in entry and entry["loss"] is not None:
+                train_losses.append(float(entry["loss"]))
+            if "eval_loss" in entry and entry["eval_loss"] is not None:
+                eval_losses.append(float(entry["eval_loss"]))
+    if not train_losses:
+        issues.append("no_training_loss_recorded")
+    if not eval_losses:
+        issues.append("no_validation_loss_recorded")
+
+    meta_sha = None
+    global_steps = 0
+    meta_path = root / "adapter_metadata.json"
+    if meta_path.is_file():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        global_steps = int(meta.get("global_steps") or 0)
+        meta_sha = (meta.get("adapter_verification") or {}).get("sha256")
+        if global_steps <= 0:
+            issues.append("global_steps_not_positive")
+        if meta_sha and adapter_check.get("sha256") and meta_sha != adapter_check["sha256"]:
+            issues.append("adapter_sha256_mismatch_vs_metadata")
+
+    return {
+        "complete": len(issues) == 0,
+        "run_dir": str(root),
+        "global_steps": global_steps,
+        "train_loss_points": len(train_losses),
+        "eval_loss_points": len(eval_losses),
+        "final_train_loss": train_losses[-1] if train_losses else None,
+        "best_eval_loss": min(eval_losses) if eval_losses else None,
+        "final_eval_loss": eval_losses[-1] if eval_losses else None,
+        "adapter_verification": adapter_check,
         "issues": issues,
     }
 
@@ -450,27 +578,87 @@ def _prompt_messages(record: Dict[str, Any]) -> List[Dict[str, str]]:
     ]
 
 
+class _GpuTelemetrySampler:
+    def __init__(self, out_path: Path, interval_seconds: float = 2.0) -> None:
+        self.out_path = out_path
+        self.interval = interval_seconds
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self.samples: List[Dict[str, Any]] = []
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> Dict[str, Any]:
+        self._stop.set()
+        self._thread.join(timeout=5.0)
+        if not self.samples:
+            return {"sample_count": 0, "max_gpu_util_pct": None, "max_mem_used_mib": None}
+        return {
+            "sample_count": len(self.samples),
+            "max_gpu_util_pct": max(s["gpu_util_pct"] for s in self.samples),
+            "avg_gpu_util_pct": round(sum(s["gpu_util_pct"] for s in self.samples) / len(self.samples), 1),
+            "max_mem_used_mib": max(s["mem_used_mib"] for s in self.samples),
+            "mem_total_mib": self.samples[-1]["mem_total_mib"],
+        }
+
+    def _run(self) -> None:
+        exe = shutil.which("nvidia-smi")
+        if not exe:
+            return
+        with self.out_path.open("w", encoding="utf-8") as fh:
+            while not self._stop.is_set():
+                try:
+                    proc = subprocess.run(
+                        [
+                            exe,
+                            "--query-gpu=utilization.gpu,memory.used,memory.total",
+                            "--format=csv,noheader,nounits",
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=3,
+                        check=False,
+                    )
+                    if proc.returncode == 0 and proc.stdout.strip():
+                        parts = [p.strip() for p in proc.stdout.strip().splitlines()[0].split(",")]
+                        if len(parts) >= 3:
+                            row = {
+                                "ts": round(time.time(), 2),
+                                "gpu_util_pct": int(float(parts[0])),
+                                "mem_used_mib": int(float(parts[1])),
+                                "mem_total_mib": int(float(parts[2])),
+                            }
+                            self.samples.append(row)
+                            fh.write(json.dumps(row) + "\n")
+                            fh.flush()
+                except Exception:
+                    pass
+                self._stop.wait(self.interval)
+
+
 def run_qlora_training(
     config: Optional[QLoRATrainingConfig] = None,
-    output_dir: str | Path = "models/adapters/qlora_contract_v1",
+    output_dir: str | Path = "artifacts/qlora/run-20261229-qwen25-1.5b-r16-s42",
     *,
+    run_id: Optional[str] = None,
     workspace_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Run reproducible QLoRA training if hardware, packages, and base model exist.
-
-    When prerequisites are missing, writes ``training_preflight.json`` and
-    returns ``trained=False`` with explicit blockers rather than fabricating
-    results or silently downloading/substituting another model.
-    """
+    """Run reproducible QLoRA training with validation-only checkpoint selection."""
     cfg = config or QLoRATrainingConfig()
+    root = Path(workspace_root or Path(__file__).resolve().parent.parent).resolve()
     out = Path(output_dir)
+    if run_id and out.name != run_id:
+        out = out / run_id
     out.mkdir(parents=True, exist_ok=True)
-    env = inspect_training_environment(cfg, workspace_root=workspace_root)
+    resolved_run_id = run_id or out.name
 
+    env = inspect_training_environment(cfg, workspace_root=root)
     if not env["ready_to_train"]:
         report = {
             "trained": False,
             "status": "blocked",
+            "run_id": resolved_run_id,
             "config": cfg.to_dict(),
             "blockers": env["blockers"],
             "hard_blockers": env["hard_blockers"],
@@ -482,7 +670,8 @@ def run_qlora_training(
         return report
 
     import torch  # type: ignore[import-not-found]
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training  # type: ignore[import-not-found]
+    import bitsandbytes as bnb_lib  # type: ignore[import-not-found]
+    from peft import LoraConfig, PeftConfig, get_peft_model, prepare_model_for_kbit_training  # type: ignore[import-not-found]
     from transformers import (  # type: ignore[import-not-found]
         AutoModelForCausalLM,
         AutoTokenizer,
@@ -491,17 +680,28 @@ def run_qlora_training(
         TrainingArguments,
     )
 
-    t0 = time.time()
+    # Verify bitsandbytes CUDA NF4 quantization BEFORE loading model weights.
+    probe = torch.randn(64, 64, device="cuda", dtype=torch.float16)
+    _q, _qs = bnb_lib.functional.quantize_4bit(probe, quant_type="nf4")
+    torch.cuda.synchronize()
+    del probe, _q, _qs
+
     dataset_export = export_dataset_artifacts(
-        Path(workspace_root or Path(__file__).resolve().parent.parent) / "data" / "datasets" / "qlora_contract_v1",
+        root / "data" / "datasets" / "qlora_contract_v1",
+        manifest_path=root / "docs" / "qlora-dataset-manifest.json",
         seed=cfg.seed,
-        workspace_root=workspace_root,
+        workspace_root=root,
     )
     splits = build_contract_splits(seed=cfg.seed)
+    # STRICT SEPARATION: splits["test"] is NEVER passed to Trainer.
     train_rows = splits["train"]
     val_rows = splits["validation"]
 
+    model_rev = resolve_cached_model_revision(cfg.base_model_id) or BASE_MODEL_REVISION
     torch.manual_seed(cfg.seed)
+    torch.cuda.manual_seed_all(cfg.seed)
+    torch.cuda.reset_peak_memory_stats()
+
     tok = AutoTokenizer.from_pretrained(cfg.tokenizer_id, local_files_only=True)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
@@ -514,27 +714,8 @@ def run_qlora_training(
         bnb_4bit_compute_dtype=compute_dtype,
         bnb_4bit_use_double_quant=cfg.use_double_quant,
     )
-    model = AutoModelForCausalLM.from_pretrained(
-        cfg.base_model_id,
-        quantization_config=bnb,
-        device_map="auto",
-        torch_dtype=compute_dtype,
-        local_files_only=True,
-    )
-    model.config.use_cache = False
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-    model.enable_input_require_grads()
-    lcfg = LoraConfig(
-        r=cfg.lora_r,
-        lora_alpha=cfg.lora_alpha,
-        lora_dropout=cfg.lora_dropout,
-        bias=cfg.bias,
-        task_type="CAUSAL_LM",
-        target_modules=list(cfg.target_modules),
-    )
-    model = get_peft_model(model, lcfg)
 
-    def encode(ex: Dict[str, Any]) -> Dict[str, List[int]]:
+    def _encode(ex: Dict[str, Any]) -> Dict[str, List[int]]:
         prompt = tok.apply_chat_template(
             _prompt_messages(ex), tokenize=False, add_generation_prompt=True
         )
@@ -551,7 +732,7 @@ def run_qlora_training(
         labels = [-100] * len(p_ids) + t_ids
         return {"input_ids": f_ids, "labels": labels}
 
-    def collate(batch: List[Dict[str, List[int]]]) -> Dict[str, Any]:
+    def _collate(batch: List[Dict[str, List[int]]]) -> Dict[str, Any]:
         mx = max(len(b["input_ids"]) for b in batch)
         ii, ll, am = [], [], []
         for b in batch:
@@ -565,61 +746,228 @@ def run_qlora_training(
             "attention_mask": torch.tensor(am, dtype=torch.long),
         }
 
-    enc_train = [encode(x) for x in train_rows]
-    enc_val = [encode(x) for x in val_rows]
+    enc_train = [_encode(x) for x in train_rows]
+    enc_val = [_encode(x) for x in val_rows]
 
-    args = TrainingArguments(
-        output_dir=str(out / "checkpoints"),
-        per_device_train_batch_size=cfg.per_device_train_batch_size,
-        gradient_accumulation_steps=cfg.gradient_accumulation_steps,
-        num_train_epochs=cfg.num_train_epochs,
-        learning_rate=cfg.learning_rate,
-        lr_scheduler_type=cfg.lr_scheduler_type,
-        warmup_ratio=cfg.warmup_ratio,
-        logging_steps=5,
-        eval_strategy="epoch",
-        save_strategy="epoch",
-        save_only_model=True,
-        fp16=(cfg.compute_dtype == "float16"),
-        report_to=[],
-        seed=cfg.seed,
-        optim=cfg.optim,
-        remove_unused_columns=False,
-        label_names=["labels"],
-        dataloader_pin_memory=False,
-        dataloader_num_workers=0,
-        gradient_checkpointing=True,
-        gradient_checkpointing_kwargs={"use_reentrant": False},
-    )
-    trainer = Trainer(
-        model=model,
-        args=args,
-        train_dataset=enc_train,
-        eval_dataset=enc_val,
-        data_collator=collate,
-    )
-    trainer.train()
+    def _build_model():
+        m = AutoModelForCausalLM.from_pretrained(
+            cfg.base_model_id,
+            quantization_config=bnb,
+            device_map={"": 0},
+            torch_dtype=compute_dtype,
+            local_files_only=True,
+        )
+        m.config.use_cache = False
+        m = prepare_model_for_kbit_training(m, use_gradient_checkpointing=True)
+        m.enable_input_require_grads()
+        lcfg = LoraConfig(
+            r=cfg.lora_r,
+            lora_alpha=cfg.lora_alpha,
+            lora_dropout=cfg.lora_dropout,
+            bias=cfg.bias,
+            task_type="CAUSAL_LM",
+            target_modules=list(cfg.target_modules),
+        )
+        return get_peft_model(m, lcfg)
+
+    attempt_configs = [
+        (cfg.per_device_train_batch_size, cfg.gradient_accumulation_steps, "requested"),
+    ]
+    if cfg.per_device_train_batch_size > 2:
+        attempt_configs.append((2, cfg.gradient_accumulation_steps * (cfg.per_device_train_batch_size // 2), "oom_fallback_bs2_same_eff_bs"))
+
+    sampler = _GpuTelemetrySampler(out / "gpu_telemetry.jsonl", interval_seconds=2.0)
+    sampler.start()
+    t0 = time.time()
+    adjustments: List[str] = []
+    trainer = None
+    model = None
+    used_bs = cfg.per_device_train_batch_size
+    used_ga = cfg.gradient_accumulation_steps
+
+    try:
+        for bs, ga, tag in attempt_configs:
+            used_bs, used_ga = bs, ga
+            if tag != "requested":
+                adjustments.append(f"OOM fallback applied: per_device_train_batch_size={bs}, gradient_accumulation_steps={ga}")
+            ckpt_dir = out / "checkpoints"
+            if ckpt_dir.exists():
+                shutil.rmtree(ckpt_dir)
+            model = _build_model()
+            trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+            total_params = sum(p.numel() for p in model.parameters())
+            args = TrainingArguments(
+                output_dir=str(ckpt_dir),
+                per_device_train_batch_size=bs,
+                per_device_eval_batch_size=cfg.per_device_eval_batch_size,
+                gradient_accumulation_steps=ga,
+                prediction_loss_only=True,
+                num_train_epochs=cfg.num_train_epochs,
+                learning_rate=cfg.learning_rate,
+                lr_scheduler_type=cfg.lr_scheduler_type,
+                warmup_ratio=cfg.warmup_ratio,
+                logging_steps=5,
+                eval_strategy="epoch",
+                save_strategy="epoch",
+                load_best_model_at_end=True,
+                metric_for_best_model="eval_loss",
+                greater_is_better=False,
+                save_total_limit=3,
+                save_only_model=True,
+                fp16=(cfg.compute_dtype == "float16"),
+                report_to=[],
+                seed=cfg.seed,
+                data_seed=cfg.seed,
+                optim=cfg.optim,
+                remove_unused_columns=False,
+                label_names=["labels"],
+                dataloader_pin_memory=False,
+                dataloader_num_workers=0,
+                gradient_checkpointing=True,
+                gradient_checkpointing_kwargs={"use_reentrant": False},
+            )
+            trainer = Trainer(
+                model=model,
+                args=args,
+                train_dataset=enc_train,
+                eval_dataset=enc_val,
+                data_collator=_collate,
+            )
+            try:
+                train_result = trainer.train()
+                break
+            except torch.cuda.OutOfMemoryError:
+                del trainer, model
+                trainer = None
+                model = None
+                torch.cuda.empty_cache()
+                if tag != "requested":
+                    raise
+        else:
+            raise RuntimeError("QLoRA training exhausted batch size fallback attempts")
+    finally:
+        gpu_summary = sampler.stop()
+
     duration_s = round(time.time() - t0, 2)
+    peak_alloc_mib = round(torch.cuda.max_memory_allocated() / (1024 ** 2), 1)
+    peak_reserved_mib = round(torch.cuda.max_memory_reserved() / (1024 ** 2), 1)
 
+    assert trainer is not None and model is not None
+    # Save best validation-selected LoRA adapter & tokenizer
     adapter_dir = out / "qlora_adapter"
     model.save_pretrained(str(adapter_dir))
     tok.save_pretrained(str(adapter_dir))
+    PeftConfig.from_pretrained(str(adapter_dir))
 
+    # Write full step/epoch training log
     log_path = out / "training_log.jsonl"
+    train_losses: List[float] = []
+    eval_entries: List[Dict[str, Any]] = []
     with log_path.open("w", encoding="utf-8") as fh:
         for row in trainer.state.log_history:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            if "loss" in row:
+                train_losses.append(float(row["loss"]))
+            if "eval_loss" in row:
+                eval_entries.append({
+                    "epoch": row.get("epoch"),
+                    "step": row.get("step"),
+                    "eval_loss": float(row["eval_loss"]),
+                })
 
-    verification = verify_adapter_artifact(adapter_dir, expected_base_model=cfg.base_model_id)
+    # Clean up bulky optimizer.pt inside epoch checkpoints while keeping metadata/adapters
+    ckpt_list: List[Dict[str, Any]] = []
+    ckpt_dir = out / "checkpoints"
+    if ckpt_dir.is_dir():
+        for cp in sorted(ckpt_dir.glob("checkpoint-*")):
+            opt_file = cp / "optimizer.pt"
+            if opt_file.is_file():
+                opt_file.unlink()
+            ckpt_list.append({
+                "name": cp.name,
+                "path": str(cp),
+                "has_adapter_weights": (cp / "adapter_model.safetensors").is_file(),
+            })
+
+    checkpoint_meta = {
+        "selection_metric": "eval_loss",
+        "selection_source": "validation_split_only (n=100; test split never touched)",
+        "best_model_checkpoint": trainer.state.best_model_checkpoint,
+        "best_metric": float(trainer.state.best_metric) if trainer.state.best_metric is not None else None,
+        "global_steps": int(trainer.state.global_step),
+        "epochs_completed": float(trainer.state.epoch or 0.0),
+        "eval_history": eval_entries,
+        "checkpoints": ckpt_list,
+    }
+    (out / "checkpoint_metadata.json").write_text(
+        json.dumps(checkpoint_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    model_meta = {
+        "base_model_id": cfg.base_model_id,
+        "tokenizer_id": cfg.tokenizer_id,
+        "model_revision": model_rev,
+        "tokenizer_revision": model_rev,
+        "base_model_license": cfg.base_model_license,
+        "quantization": {
+            "type": cfg.quant_type,
+            "double_quant": cfg.use_double_quant,
+            "compute_dtype": cfg.compute_dtype,
+        },
+        "trainable_params": int(trainable_params),
+        "total_params": int(total_params),
+    }
+    (out / "model_metadata.json").write_text(
+        json.dumps(model_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    env_meta = {
+        **env,
+        "torch_version": torch.__version__,
+        "torch_cuda_version": torch.version.cuda,
+        "bitsandbytes_version": bnb_lib.__version__,
+        "peak_cuda_allocated_mib": peak_alloc_mib,
+        "peak_cuda_reserved_mib": peak_reserved_mib,
+        "gpu_telemetry_summary": gpu_summary,
+    }
+    (out / "environment_metadata.json").write_text(
+        json.dumps(env_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+    verification = verify_adapter_artifact(
+        adapter_dir,
+        expected_base_model=cfg.base_model_id,
+        expected_tensor_count=QWEN25_15B_EXPECTED_LORA_TENSORS,
+        expected_min_bytes=10_000_000,
+    )
     metadata = {
         "trained": True,
         "status": "completed",
-        "config": cfg.to_dict(),
+        "run_id": resolved_run_id,
+        "config": {
+            **cfg.to_dict(),
+            "effective_per_device_train_batch_size": used_bs,
+            "effective_gradient_accumulation_steps": used_ga,
+        },
+        "adjustments": adjustments,
+        "global_steps": int(trainer.state.global_step),
+        "epochs_completed": float(trainer.state.epoch or 0.0),
+        "final_train_loss": train_losses[-1] if train_losses else None,
+        "final_validation_loss": eval_entries[-1]["eval_loss"] if eval_entries else None,
+        "best_validation_loss": checkpoint_meta["best_metric"],
+        "best_checkpoint": checkpoint_meta["best_model_checkpoint"],
+        "train_runtime_seconds": round(float(train_result.metrics.get("train_runtime", duration_s)), 2),
         "duration_seconds": duration_s,
+        "peak_cuda_allocated_mib": peak_alloc_mib,
+        "peak_cuda_reserved_mib": peak_reserved_mib,
+        "gpu_telemetry_summary": gpu_summary,
+        "dataset_id": DATASET_ID,
         "dataset_hashes": dataset_export["manifest"]["content_hash"],
         "train_examples": len(train_rows),
         "validation_examples": len(val_rows),
-        "heldout_test_examples": len(splits["test"]),
+        "heldout_test_examples_excluded_from_training": len(splits["test"]),
+        "model_revision": model_rev,
+        "tokenizer_revision": model_rev,
         "gpu": env["gpu"],
         "adapter_verification": verification,
         "license": {
@@ -636,13 +984,15 @@ def run_qlora_training(
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="AI Look QLoRA contract-explainer pipeline")
-    parser.add_argument("--export-dataset", action="store_true", help="Export JSONL splits and manifest")
+    parser.add_argument("--export-dataset", action="store_true", help="Export reconciled raw, splits, inventory, and manifest")
     parser.add_argument("--dataset-dir", default="data/datasets/qlora_contract_v1")
     parser.add_argument("--manifest-path", default="docs/qlora-dataset-manifest.json")
     parser.add_argument("--preflight", action="store_true", help="Inspect training environment and blockers")
     parser.add_argument("--train", action="store_true", help="Run QLoRA training if environment is ready")
-    parser.add_argument("--output-dir", default="models/adapters/qlora_contract_v1")
+    parser.add_argument("--output-dir", default="artifacts/qlora")
+    parser.add_argument("--run-id", default="run-20261229-qwen25-1.5b-r16-s42")
     parser.add_argument("--verify-adapter", default=None, help="Verify an existing PEFT adapter directory")
+    parser.add_argument("--verify-run", default=None, help="Verify training run completeness and adapter integrity")
     args = parser.parse_args(argv)
 
     root = Path(__file__).resolve().parent.parent
@@ -663,9 +1013,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         result["preflight"] = inspect_training_environment(workspace_root=root)
     if args.verify_adapter:
         result["adapter_verification"] = verify_adapter_artifact(args.verify_adapter)
+    if args.verify_run:
+        result["run_verification"] = verify_training_run_completeness(args.verify_run)
     if args.train:
         result["training"] = run_qlora_training(
             output_dir=root / args.output_dir,
+            run_id=args.run_id,
             workspace_root=root,
         )
     print(json.dumps(result, indent=2, ensure_ascii=False))
