@@ -6,6 +6,7 @@ on:
       - main
       - "integration/**"
       - "feature/**"
+      - "release/**"
   pull_request:
     branches:
       - main
@@ -146,8 +147,14 @@ jobs:
           pat = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
           docs = [
               pathlib.Path("README.md"),
+              pathlib.Path("CONTRIBUTING.md"),
+              pathlib.Path("SECURITY.md"),
+              pathlib.Path("NOTICE"),
+              pathlib.Path("docs/README.md"),
               pathlib.Path("docs/web-platform-architecture.md"),
               pathlib.Path("docs/product-status.md"),
+              pathlib.Path("docs/engineering-gap-matrix.md"),
+              pathlib.Path("docs/model-governance.md"),
               pathlib.Path("docs/qlora-serving.md"),
               pathlib.Path("docs/ai-explainer-benchmark.md"),
               pathlib.Path("docs/qlora-dataset-audit.md"),
