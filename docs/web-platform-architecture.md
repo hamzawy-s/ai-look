@@ -57,16 +57,16 @@ Open `http://127.0.0.1:5173/` while `python -m api.server` runs on `127.0.0.1:84
 | **Application Intelligence** | Connected (Passive HAR) | Zero-network `GovernedTrafficRecorder` redaction + SQLite `ApplicationStateGraph` |
 | **Findings & Evidence** | Connected + Live Enrichment | Live Core DB findings separated from Phase 18 `ARTIFACT_REPORT`s and unverified candidates; `EnrichmentPanel` displays live 6-state backend enrichment (RAG citations, CWE filter drops, ML artifact status, cache-only authoritative lookup) |
 | **Multi-Identity Authz** | Connected (Validator + Artifacts) | Live `DeclarativeAuthzSpec` validation + Phase 18 crAPI BOLA artifacts |
-| **AI Orchestration** | Connected (Control Center + Live Stack + Vault) | AI Control Center presets (`fastest`/`balanced`/`highest_accuracy`), 15 dynamic component states, operator-triggered Knowledge Index rollback, encrypted backend provider CRUD + test gate; experimental agents remain disabled |
+| **AI Orchestration** | Connected (Control Center + Live Stack + Vault) | AI Control Center presets (`fastest`/`balanced`/`highest_accuracy`), 17 dynamic component states, operator-triggered Knowledge Index rollback, encrypted backend provider CRUD + test gate; experimental agents remain disabled |
 | **Benchmark Center** | Scripted Reference + Live Contract/RAG | Runs `BenchmarkRunner` over `ailook-eval-v1` (formula verification, NOT detection accuracy) and renders the 11-metric AI Explainer & Hybrid RAG contract benchmark (`UNAVAILABLE` honestly reported for unconfigured GPU/Groq models) |
 | **Reports & History** | Connected + RAG + Validated Bilingual Reports | Live JSON/CSV/SARIF 2.1.0/HTML exports, EN/AR reports with Hybrid RAG, fail-closed CWE citation filter, optional QLoRA/Groq/Vault chain with deterministic fallback, provenance, Phase 18 artifacts, and audit log |
-| **Adapters 1 & 3 UI** | Separated / Planned | Intentionally kept outside Adapter 2 until dedicated service APIs exist |
+| **Adapters 1, 3 & Governance Status UI** | Connected (Read-Only Status Cards) | `CommandCenterPage` displays live read-only status cards for Adapter 1 (`/api/v1/adapter1/status`, `DockerSandbox` deferred), frozen Adapter 3 M1 (`/api/v1/adapter3/status`, M2–M4 not implemented), and Offline Governance (`/api/v1/governance/status`) with graceful degradation. |
 
 ## Non-Scanning Product Integration Endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/ai/control-center` | Active runtime preset and dynamic status rows for 15 platform/AI components |
+| `GET` | `/api/v1/ai/control-center` | Active runtime preset and dynamic status rows for 17 platform/AI components |
 | `POST` | `/api/v1/ai/preset` | Update runtime preset (`fastest`, `balanced`, `highest_accuracy`); never enables experimental agents |
 | `GET` | `/api/v1/ai/stack` | Secret-free advisory AI stack status (ML triage, RAG index, Knowledge updater, Serving chain) |
 | `GET` | `/api/v1/ai/serving/health` | Secret-free health vs readiness probe for `AI_LOOK_QLORA_BASE_URL` and Groq |
@@ -91,7 +91,7 @@ See [`docs/product-status.md`](product-status.md), [`docs/qlora-serving.md`](qlo
 
 Automated non-scanning CI is defined in [`.github/workflows/quality-gate.yml`](../.github/workflows/quality-gate.yml) with two independent jobs and strict zero-skip enforcement:
 
-1. **Python 3.10 (`python-quality`):** Installs existing `requirements.txt`, `requirements-dev.txt`, and `requirements-api.txt`, runs `py_compile` and import checks, validates `config.yaml` (stdlib) and documentation links, and executes `tests/test_web_platform_api.py`, `tests/test_product_platform_contracts.py`, and `tests/test_ai_intelligence_layer.py` (failing on any failure, error, or skipped test).
+1. **Python 3.10 (`python-quality`):** Installs existing `requirements.txt`, `requirements-dev.txt`, and `requirements-api.txt`, runs `py_compile` and import checks, validates `config.yaml` (stdlib) and documentation links, and executes all 15 non-scanning suites (`test_web_platform_api`, `test_product_platform_contracts`, `test_ai_intelligence_layer`, `test_offseccyber_dataset`, `test_offseccyber_classifier`, `test_qlora_readiness`, `test_openrouter_provider`, `test_upload`, `test_adapter1`, `test_adapter3_contracts`, `test_adapter3_m1`, `test_adapter3_m1_api`, `test_scope_governance`, `test_cli`, `test_offline_acceptance`), failing on any failure, error, or skipped test.
 2. **Frontend (`frontend-quality`, Node.js `22`):** Runs `npm ci`, `npx tsc --noEmit`, `vitest run` (failing on any failure, pending, or todo test), and `npm run build` inside `website/`.
 
 Security scanners, vulnerability probes, and Docker Lab requests are intentionally excluded from this workflow.
