@@ -407,23 +407,39 @@ def test_qlora_config_rejects_unapproved_and_noncommercial_models():
 
 
 def test_adapter_verifier_valid_mismatch_missing_lora_and_corrupt(tmp_path: Path):
+    missing = verify_adapter_artifact(tmp_path / "does_not_exist")
+    assert missing["valid"] is False
+    assert missing["present"] is False
+    assert missing["status"] == "unavailable"
+    assert "adapter_dir_not_found" in missing["issues"]
+
     good = _write_synthetic_adapter(tmp_path / "good")
     expected_sha = hashlib.sha256((good / "adapter_model.safetensors").read_bytes()).hexdigest()
     res_ok = verify_adapter_artifact(good, expected_sha256=expected_sha)
     assert res_ok["valid"] is True
+    assert res_ok["present"] is True
+    assert res_ok["status"] == "valid"
     assert res_ok["has_lora_a_and_b"] is True
     assert res_ok["tensor_count"] == 2
 
     wrong_base = _write_synthetic_adapter(tmp_path / "wrong_base", base_model="other/model")
-    assert verify_adapter_artifact(wrong_base)["valid"] is False
+    res_wrong = verify_adapter_artifact(wrong_base)
+    assert res_wrong["valid"] is False
+    assert res_wrong["present"] is True
+    assert res_wrong["status"] == "invalid"
 
     no_b = _write_synthetic_adapter(tmp_path / "no_b", include_lora_b=False)
     res_no_b = verify_adapter_artifact(no_b)
     assert res_no_b["valid"] is False
+    assert res_no_b["present"] is True
+    assert res_no_b["status"] == "invalid"
     assert "missing_lora_A_or_lora_B_tensors" in res_no_b["issues"]
 
     truncated = _write_synthetic_adapter(tmp_path / "trunc", truncate_bytes=8)
-    assert verify_adapter_artifact(truncated)["valid"] is False
+    res_trunc = verify_adapter_artifact(truncated)
+    assert res_trunc["valid"] is False
+    assert res_trunc["present"] is True
+    assert res_trunc["status"] == "invalid"
 
 
 def test_training_preflight_honesty_when_blocked(tmp_path: Path):

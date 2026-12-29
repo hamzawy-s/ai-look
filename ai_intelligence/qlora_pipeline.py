@@ -58,6 +58,45 @@ DEFAULT_PINNED_DEPS: Dict[str, str] = {
     "trl": "0.19.1",
 }
 
+KNOWN_LOCAL_ADAPTERS: Tuple[Dict[str, Any], ...] = (
+    {
+        "label": "v1_bilingual_explainer",
+        "run_id": "run-20261229-qwen25-1.5b-r16-s42",
+        "role": "bilingual_report_explainer_baseline",
+        "base_model_id": BASE_MODEL_ID,
+        "expected_sha256": "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218",
+        "expected_bytes": 73_911_112,
+        "expected_tensors": 392,
+    },
+    {
+        "label": "v2_mixed_pilot",
+        "run_id": "run-offseccyber-qwen25-1.5b-qlora-v2",
+        "role": "experimental_mixed_pilot",
+        "base_model_id": BASE_MODEL_ID,
+        "expected_sha256": "3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395",
+        "expected_bytes": 73_911_112,
+        "expected_tensors": 392,
+    },
+    {
+        "label": "classifier_arm_a_verified",
+        "run_id": "run-offseccyber-full-classifier-qwen25-stage1-verified",
+        "role": "experimental_classification_pilot_verified",
+        "base_model_id": BASE_MODEL_ID,
+        "expected_sha256": "9c833b14c1a39a688b46bb0f9696bb6685df01b9996a6ec38965760ea5acdb3f",
+        "expected_bytes": 73_911_112,
+        "expected_tensors": 392,
+    },
+    {
+        "label": "classifier_arm_b_verified_weak",
+        "run_id": "run-offseccyber-full-classifier-qwen25-stage1-verified-weak",
+        "role": "experimental_classification_pilot_verified_weak",
+        "base_model_id": BASE_MODEL_ID,
+        "expected_sha256": "c5290e9b636cdd4870ae40c60ae4272ec9d393468513b0387811f14648113995",
+        "expected_bytes": 73_911_112,
+        "expected_tensors": 392,
+    },
+)
+
 REQUIRED_ADAPTER_FILES = ("adapter_config.json", "adapter_model.safetensors")
 REQUIRED_TRAINING_PACKAGES = (
     "torch",
@@ -360,22 +399,44 @@ def verify_adapter_artifact(
     root = Path(adapter_dir)
     issues: List[str] = []
     if not root.is_dir():
-        return {"valid": False, "path": str(root), "issues": ["adapter_dir_not_found"]}
+        return {
+            "valid": False,
+            "present": False,
+            "status": "unavailable",
+            "path": str(root),
+            "issues": ["adapter_dir_not_found"],
+        }
 
     cfg_path = root / "adapter_config.json"
     weights_path = root / "adapter_model.safetensors"
+    missing_file = False
     for name, path in (("adapter_config.json", cfg_path), ("adapter_model.safetensors", weights_path)):
-        if not path.is_file() or path.stat().st_size == 0:
+        if not path.is_file():
+            missing_file = True
+            issues.append(f"missing_or_empty:{name}")
+        elif path.stat().st_size == 0:
             issues.append(f"missing_or_empty:{name}")
     if issues:
-        return {"valid": False, "path": str(root), "issues": issues}
+        return {
+            "valid": False,
+            "present": not missing_file,
+            "status": "unavailable" if missing_file else "invalid",
+            "path": str(root),
+            "issues": issues,
+        }
 
     try:
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         if not isinstance(cfg, dict):
             raise ValueError("adapter_config.json must be an object")
     except Exception as exc:
-        return {"valid": False, "path": str(root), "issues": [f"invalid_adapter_config:{exc}"]}
+        return {
+            "valid": False,
+            "present": True,
+            "status": "invalid",
+            "path": str(root),
+            "issues": [f"invalid_adapter_config:{exc}"],
+        }
 
     if str(cfg.get("peft_type") or "").upper() != "LORA":
         issues.append(f"unsupported_peft_type:{cfg.get('peft_type')!r}")
@@ -475,6 +536,8 @@ def verify_adapter_artifact(
 
     return {
         "valid": len(issues) == 0,
+        "present": True,
+        "status": "valid" if len(issues) == 0 else "invalid",
         "path": str(root),
         "base_model_name_or_path": base,
         "peft_type": cfg.get("peft_type"),
@@ -489,6 +552,44 @@ def verify_adapter_artifact(
         "sample_shapes": sample_shapes,
         "issues": issues,
     }
+
+
+def verify_local_adapter_inventory(
+    workspace_root: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Verify all known local QLoRA adapters truthfully without fabricating presence.
+
+    Missing gitignored adapters are always reported as ``present=False``,
+    ``valid=False``, ``status="unavailable"``, and ``matches_expected_sha256=False``.
+    """
+    root = Path(workspace_root or Path(__file__).resolve().parent.parent).resolve()
+    inventory: List[Dict[str, Any]] = []
+    for entry in KNOWN_LOCAL_ADAPTERS:
+        adir = root / "artifacts" / "qlora" / entry["run_id"] / "qlora_adapter"
+        chk = verify_adapter_artifact(
+            adir,
+            expected_base_model=entry["base_model_id"],
+            expected_sha256=entry["expected_sha256"],
+            expected_tensor_count=entry["expected_tensors"],
+            expected_min_bytes=entry["expected_bytes"],
+        )
+        present = bool(chk.get("present"))
+        valid = bool(chk.get("valid"))
+        inventory.append({
+            "label": entry["label"],
+            "run_id": entry["run_id"],
+            "role": entry["role"],
+            "present": present,
+            "valid": valid,
+            "status": str(chk.get("status") or ("valid" if valid else ("invalid" if present else "unavailable"))),
+            "expected_sha256": entry["expected_sha256"],
+            "matches_expected_sha256": bool(present and chk.get("sha256") == entry["expected_sha256"]),
+            "sha256": chk.get("sha256"),
+            "bytes": chk.get("weights_bytes"),
+            "tensor_count": chk.get("tensor_count"),
+            "issues": list(chk.get("issues") or []),
+        })
+    return inventory
 
 
 def verify_training_run_completeness(
@@ -992,11 +1093,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--output-dir", default="artifacts/qlora")
     parser.add_argument("--run-id", default="run-20261229-qwen25-1.5b-r16-s42")
     parser.add_argument("--verify-adapter", default=None, help="Verify an existing PEFT adapter directory")
+    parser.add_argument("--verify-local-adapters", action="store_true", help="Verify all 4 known local gitignored QLoRA adapters (exits non-zero if any is missing or invalid)")
     parser.add_argument("--verify-run", default=None, help="Verify training run completeness and adapter integrity")
     args = parser.parse_args(argv)
 
     root = Path(__file__).resolve().parent.parent
     result: Dict[str, Any] = {}
+    exit_code = 0
     if args.export_dataset:
         exported = export_dataset_artifacts(
             root / args.dataset_dir,
@@ -1013,8 +1116,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         result["preflight"] = inspect_training_environment(workspace_root=root)
     if args.verify_adapter:
         result["adapter_verification"] = verify_adapter_artifact(args.verify_adapter)
+        if not result["adapter_verification"]["valid"]:
+            exit_code = 1
+    if args.verify_local_adapters:
+        inv = verify_local_adapter_inventory(root)
+        all_ok = all(item["present"] and item["valid"] and item["matches_expected_sha256"] for item in inv)
+        result["local_adapter_inventory"] = {
+            "all_present_and_verified": all_ok,
+            "adapters": inv,
+        }
+        if not all_ok:
+            exit_code = 1
     if args.verify_run:
         result["run_verification"] = verify_training_run_completeness(args.verify_run)
+        if not result["run_verification"]["complete"]:
+            exit_code = 1
     if args.train:
         result["training"] = run_qlora_training(
             output_dir=root / args.output_dir,
@@ -1022,7 +1138,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             workspace_root=root,
         )
     print(json.dumps(result, indent=2, ensure_ascii=False))
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

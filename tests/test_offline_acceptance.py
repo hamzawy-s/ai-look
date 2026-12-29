@@ -14,7 +14,12 @@ from pydantic import ValidationError
 
 from ailook_cli.cli import main as cli_main
 from ai_intelligence.offseccyber_classifier import parse_classification_output
-from ai_intelligence.qlora_pipeline import verify_adapter_artifact
+from ai_intelligence.qlora_pipeline import (
+    BASE_MODEL_ID,
+    KNOWN_LOCAL_ADAPTERS,
+    verify_adapter_artifact,
+    verify_local_adapter_inventory,
+)
 from ai_intelligence.report_engine import citation_cwe_map, deterministic_report, filter_citations_by_cwe
 from api.app import create_app
 from core_engine import DeduplicationEngine, Finding, FindingStatus, Severity
@@ -171,11 +176,100 @@ async def test_offline_acceptance_all_12_dimensions(tmp_path: Path, capsys):
     rep_ar = deterministic_report(findings=[f1.model_dump(mode="json")], rag_results=chunks, language="ar")
     assert rep_ar.language == "ar" and rep_ar.citations == ["cwe-89#0"]
 
-    for run_id, sha in (
-        ("run-20261229-qwen25-1.5b-r16-s42", "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218"),
-        ("run-offseccyber-qwen25-1.5b-qlora-v2", "3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395"),
-        ("run-offseccyber-full-classifier-qwen25-stage1-verified", "9c833b14c1a39a688b46bb0f9696bb6685df01b9996a6ec38965760ea5acdb3f"),
-        ("run-offseccyber-full-classifier-qwen25-stage1-verified-weak", "c5290e9b636cdd4870ae40c60ae4272ec9d393468513b0387811f14648113995"),
-    ):
-        adir = ROOT / "artifacts" / "qlora" / run_id / "qlora_adapter"
-        assert verify_adapter_artifact(adir, expected_sha256=sha)["valid"] is True
+    # 12b. Model artifact verifier, manifest integrity, and truthful CI vs local reporting
+    import hashlib
+    import struct
+
+    # (a) Missing artifact must be reported as unavailable, never valid
+    missing_res = verify_adapter_artifact(tmp_path / "missing_qlora_adapter")
+    assert missing_res["valid"] is False
+    assert missing_res["present"] is False
+    assert missing_res["status"] == "unavailable"
+    assert "adapter_dir_not_found" in missing_res["issues"]
+
+    # (b) Verifier checked against a clearly synthetic temporary fixture (NOT a real trained model)
+    synth_dir = tmp_path / "synthetic_test_fixture_not_real_model"
+    synth_dir.mkdir(parents=True, exist_ok=True)
+    (synth_dir / "adapter_config.json").write_text(
+        json.dumps(
+            {
+                "peft_type": "LORA",
+                "base_model_name_or_path": BASE_MODEL_ID,
+                "r": 16,
+                "lora_alpha": 32,
+                "target_modules": ["q_proj", "v_proj"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    synth_header = {
+        "__metadata__": {
+            "format": "pt",
+            "synthetic_test_fixture": "true",
+            "is_real_trained_model": "false",
+        },
+        "base_model.model.layers.0.self_attn.q_proj.lora_A.weight": {
+            "dtype": "F16",
+            "shape": [2, 4],
+            "data_offsets": [0, 16],
+        },
+        "base_model.model.layers.0.self_attn.q_proj.lora_B.weight": {
+            "dtype": "F16",
+            "shape": [2, 4],
+            "data_offsets": [16, 32],
+        },
+    }
+    synth_header_bytes = json.dumps(synth_header).encode("utf-8")
+    synth_blob = struct.pack("<Q", len(synth_header_bytes)) + synth_header_bytes + (b"\x00" * 32)
+    (synth_dir / "adapter_model.safetensors").write_bytes(synth_blob)
+    synth_sha = hashlib.sha256(synth_blob).hexdigest()
+
+    synth_ok = verify_adapter_artifact(synth_dir, expected_sha256=synth_sha)
+    assert synth_ok["valid"] is True
+    assert synth_ok["present"] is True
+    assert synth_ok["status"] == "valid"
+    synth_bad = verify_adapter_artifact(synth_dir, expected_sha256="0" * 64)
+    assert synth_bad["valid"] is False
+    assert synth_bad["present"] is True
+    assert synth_bad["status"] == "invalid"
+    assert any(i.startswith("sha256_mismatch:") for i in synth_bad["issues"])
+
+    # (c) Committed manifest and governance docs match all 4 real adapter metadata records
+    readiness = json.loads((ROOT / "docs" / "qlora-full-dataset-readiness.json").read_text(encoding="utf-8"))
+    by_run_id = {entry["run_id"]: entry for entry in readiness["existing_adapters_preserved"]}
+    gov_md = (ROOT / "docs" / "model-governance.md").read_text(encoding="utf-8")
+    assert len(KNOWN_LOCAL_ADAPTERS) == 4
+    for expected in KNOWN_LOCAL_ADAPTERS:
+        rec = by_run_id[expected["run_id"]]
+        assert rec["sha256"] == expected["expected_sha256"]
+        assert rec["bytes"] == expected["expected_bytes"] == 73_911_112
+        assert rec["tensor_count"] == expected["expected_tensors"] == 392
+        assert expected["run_id"] in gov_md
+        assert expected["expected_sha256"] in gov_md
+
+    # (d) Truthful local inventory reporting: empty workspace reports unavailable (CI behavior);
+    #     real workspace verifies exact SHA-256/bytes/tensors when gitignored weights are present.
+    empty_inv = verify_local_adapter_inventory(tmp_path)
+    assert len(empty_inv) == 4
+    for item in empty_inv:
+        assert item["present"] is False
+        assert item["valid"] is False
+        assert item["status"] == "unavailable"
+        assert item["matches_expected_sha256"] is False
+
+    local_inv = verify_local_adapter_inventory(ROOT)
+    assert len(local_inv) == 4
+    for item in local_inv:
+        adir = ROOT / "artifacts" / "qlora" / item["run_id"] / "qlora_adapter"
+        if adir.is_dir():
+            assert item["present"] is True
+            assert item["valid"] is True
+            assert item["status"] == "valid"
+            assert item["matches_expected_sha256"] is True
+            assert item["bytes"] == 73_911_112
+            assert item["tensor_count"] == 392
+        else:
+            assert item["present"] is False
+            assert item["valid"] is False
+            assert item["status"] == "unavailable"
+            assert item["matches_expected_sha256"] is False

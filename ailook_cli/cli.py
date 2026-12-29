@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from adapters.adapter1.bridge import adapter1_status, findings_to_sarif
-from ai_intelligence.qlora_pipeline import verify_adapter_artifact
+from ai_intelligence.qlora_pipeline import verify_local_adapter_inventory
 from ai_intelligence.report_engine import deterministic_report
 from ai_intelligence.serving import serving_status
 from core_engine import Finding, FindingStatus, ObservationStatus, Severity
@@ -54,14 +54,6 @@ EXIT_CODES: Dict[int, str] = {
     5: "Requested scope, session, or finding not found",
 }
 
-_KNOWN_ADAPTERS = [
-    ("v1_bilingual_explainer", "run-20261229-qwen25-1.5b-r16-s42", "a1c365f4dc0ad5a3f4c451280e642f3f9bdb158f658d4c29d6e6150ac7a5b218", "bilingual_report_explainer_baseline"),
-    ("v2_mixed_pilot", "run-offseccyber-qwen25-1.5b-qlora-v2", "3e7281d2d189a242fe997e5971ecc621dc5236f1d0a21248130eef7c208bd395", "experimental_mixed_pilot"),
-    ("classifier_arm_a_verified", "run-offseccyber-full-classifier-qwen25-stage1-verified", "9c833b14c1a39a688b46bb0f9696bb6685df01b9996a6ec38965760ea5acdb3f", "experimental_classification_pilot_verified"),
-    ("classifier_arm_b_verified_weak", "run-offseccyber-full-classifier-qwen25-stage1-verified-weak", "c5290e9b636cdd4870ae40c60ae4272ec9d393468513b0387811f14648113995", "experimental_classification_pilot_verified_weak"),
-]
-
-
 def _emit(payload: Any, *, as_json: bool, title: str = "") -> None:
     if as_json:
         print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
@@ -89,31 +81,7 @@ def _parse_iso(raw: str) -> datetime:
 
 
 def _adapter_inventory() -> List[Dict[str, Any]]:
-    out: List[Dict[str, Any]] = []
-    for label, run_id, expected_sha, role in _KNOWN_ADAPTERS:
-        adir = ROOT / "artifacts" / "qlora" / run_id / "qlora_adapter"
-        if adir.is_dir():
-            chk = verify_adapter_artifact(adir, expected_sha256=expected_sha)
-            out.append({
-                "label": label,
-                "run_id": run_id,
-                "role": role,
-                "present": True,
-                "valid": chk["valid"],
-                "matches_expected_sha256": chk.get("sha256") == expected_sha,
-                "sha256": chk.get("sha256"),
-                "bytes": chk.get("weights_bytes"),
-            })
-        else:
-            out.append({
-                "label": label,
-                "run_id": run_id,
-                "role": role,
-                "present": False,
-                "valid": False,
-                "matches_expected_sha256": False,
-            })
-    return out
+    return verify_local_adapter_inventory(ROOT)
 
 
 def build_platform_status() -> Dict[str, Any]:
